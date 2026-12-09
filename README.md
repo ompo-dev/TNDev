@@ -16,17 +16,31 @@ Native: npm run ios (macOS/Xcode), npm run android (Android SDK). Custom develop
 
 Every push prioritizes the independent macOS IPA job. Tests are required on its own runner; Android and OTA do not block the IPA. The private release requires GitHub access, and the IPA requires signing for installation. See [measured build timings and CI policy](docs/IPA_FIRST.md).
 
+## v0.4.0 — Device feedback
+
+Fixed the asynchronous AES-GCM serialization regression; new encrypted notes are round-trip verified before persistence. Existing invalid ciphertext is preserved rather than silently overwritten. Interactive locking now requires a real swipe over the letters and preserves the resulting geometry. iOS menus use the shared GymNotes SwiftUI component, and settings reuse its grouped rows and page-sheet primitives. Copy/share, keyboard completion, folder search/selection/move and persisted appearance are included.
+
+[Release engineering and recovery notes](docs/V0.4.md). Upgrade the existing installation with the same signing identity; do not uninstall or reset the database to recover an invalid note. Native device verification is still required.
+
 ## Screenshots — Web smoke test
 
-Real TNDev web captures from Edge at 430 × 932, using synthetic notes, folders and media. Native iOS/Android visual parity remains to be validated.
+Real TNDev v0.4.0 web captures from Edge at 430 × 932, using synthetic notes, folders and media. Native iOS/Android visual parity remains to be validated.
 
 | Feed | Saved item | Folders |
 | --- | --- | --- |
 | ![Feed](docs/screenshots/feed-dark.png) | ![Editor](docs/screenshots/editor-dark.png) | ![Folders](docs/screenshots/folders-dark.png) |
 
-| Multimedia editor | Search | Settings and OTA |
+| Multimedia editor | Search | Settings |
 | --- | --- | --- |
-| ![Multimedia editor](docs/screenshots/media-editor-dark.png) | ![Search](docs/screenshots/search-dark.png) | ![Settings and OTA](docs/screenshots/settings-dark.png) |
+| ![Multimedia editor](docs/screenshots/media-editor-dark.png) | ![Search](docs/screenshots/search-dark.png) | ![Settings](docs/screenshots/settings-dark.png) |
+
+| Note menu | Folder menu | Appearance |
+| --- | --- | --- |
+| ![Note menu](docs/screenshots/note-menu-dark.png) | ![Folder menu](docs/screenshots/folder-menu-dark.png) | ![Appearance](docs/screenshots/settings-appearance-dark.png) |
+
+| Privacy and security | Software updates |
+| --- | --- |
+| <img src="docs/screenshots/settings-privacy-dark.png" width="220" alt="Privacy and security"/> | <img src="docs/screenshots/settings-updates-dark.png" width="220" alt="Software updates"/> |
 
 The multimedia smoke test imports an image, audio and video through the file picker, saves the note and verifies that all three attachments survive a page reload.
 
