@@ -22,10 +22,6 @@ on:
         default: true
         type: boolean
 
-concurrency:
-  group: tndev-ci-cd-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   CI: "1"
   EXPO_NO_TELEMETRY: "1"
@@ -53,7 +49,6 @@ jobs:
         run: npm run typecheck
 
   testar:
-    needs: validar
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -79,7 +74,7 @@ jobs:
 
   preparar-ota:
     name: Preparar bundle OTA
-    if: github.event_name == 'push' || inputs.publish_ota
+    if: vars.TNDEV_OTA_ENABLED == 'true' && (github.event_name == 'push' || inputs.publish_ota)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -137,6 +132,9 @@ jobs:
           retention-days: 1
 
   publicar-ota:
+    concurrency:
+      group: tndev-ota-${{ github.ref }}
+      cancel-in-progress: true
     needs:
       - validar
       - testar
@@ -329,8 +327,11 @@ jobs:
           retention-days: 7
 
   gerar-ipa:
-    needs: [validar, testar]
+    # P0: allocate macOS immediately, validate on the same runner before building.
     if: github.event_name == 'push' || inputs.build_ios
+    concurrency:
+      group: tndev-ipa-${{ github.ref }}
+      cancel-in-progress: false
     runs-on: macos-26
     timeout-minutes: 60
     permissions:
@@ -367,10 +368,12 @@ jobs:
       - name: Instalar dependencias
         run: npm ci --legacy-peer-deps
 
-      - name: Verificar configuracao do Expo
+      - name: Validar iOS antes de compilar
         run: |
-          npx expo config --type public
-          npx expo-doctor || true
+          npm run typecheck
+          npm test
+          node --test scripts/__tests__/*.test.mjs
+          npx expo config --type public > "$RUNNER_TEMP/tndev-expo-config.txt"
 
       - name: Gerar projeto nativo iOS
         run: |
@@ -382,7 +385,7 @@ jobs:
       - name: Instalar CocoaPods
         run: |
           cd ios
-          pod install
+          pod install --no-repo-update
 
       - name: Identificar workspace e scheme
         id: ios-project
@@ -398,7 +401,7 @@ jobs:
           SCHEME="$(basename "$WORKSPACE" .xcworkspace)"
           echo "workspace=$WORKSPACE" >> "$GITHUB_OUTPUT"
           echo "scheme=$SCHEME" >> "$GITHUB_OUTPUT"
-          xcodebuild -workspace "$WORKSPACE" -list
+          test -d "$WORKSPACE"
 
       - name: Compilar aplicativo para iPhone
         timeout-minutes: 50
@@ -462,7 +465,18 @@ jobs:
           cd ipa-package
           ditto -c -k --sequesterRsrc --keepParent Payload "../${APP_NAME}-unsigned.ipa"
           cd ..
-          ls -lh "${APP_NAME}-unsigned.ipa"
+          if [ "${APP_NAME}-unsigned.ipa" != "TNDev-unsigned.ipa" ]; then mv "${APP_NAME}-unsigned.ipa" TNDev-unsigned.ipa; fi
+          unzip -tq TNDev-unsigned.ipa
+          ls -lh TNDev-unsigned.ipa
+
+      - name: Enviar IPA para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: TNDev-iOS-unsigned
+          path: TNDev-unsigned.ipa
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Publicar release iOS
         env:
@@ -470,18 +484,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="v$(node -p "require('./app.json').expo.version")-${{ github.run_number }}"
-          IPA="$(ls *-unsigned.ipa | head -1)"
-          gh release create "$TAG" "$IPA" --target "$GITHUB_SHA" --title "TNDev iOS build ${{ github.run_number }}" --notes "Unsigned IPA; requires signing before installation."
-
-      - name: Enviar IPA para download
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: TNDev-iOS-unsigned
-          path: "*-unsigned.ipa"
-          if-no-files-found: error
-          retention-days: 7
+          VERSION="$(node -p "require('./app.json').expo.version")"
+          TAG="v${VERSION}-${GITHUB_RUN_NUMBER}"
+          cp assets/images/tndev/light-icon.png icon.png
+          gh release create "$TAG" TNDev-unsigned.ipa icon.png --target "$GITHUB_SHA" --title "TNDev ${VERSION} iOS (build ${GITHUB_RUN_NUMBER})" --notes "Unsigned IPA; requires signing before installation." --latest
+          echo "### IPA iOS pronto" >> "$GITHUB_STEP_SUMMARY"
+          echo "[TNDev-unsigned.ipa](https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/TNDev-unsigned.ipa)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Enviar log da compilacao
         if: always()
@@ -493,6 +501,9 @@ jobs:
           retention-days: 7
 
   gerar-apk:
+    concurrency:
+      group: tndev-apk-${{ github.ref }}
+      cancel-in-progress: true
     needs: [validar, testar]
     if: github.event_name == 'push' || inputs.build_android
     runs-on: ubuntu-latest

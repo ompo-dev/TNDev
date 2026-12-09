@@ -10,6 +10,12 @@ npm run web
 
 Native: npm run ios (macOS/Xcode), npm run android (Android SDK). Custom development build required to verify secure-store/Face ID and actual Liquid Glass.
 
+## iPhone — IPA first
+
+[Download latest unsigned IPA](https://github.com/ompo-dev/TNDev/releases/latest/download/TNDev-unsigned.ipa) · [CI runs](https://github.com/ompo-dev/TNDev/actions)
+
+Every push prioritizes the independent macOS IPA job. Tests are required on its own runner; Android and OTA do not block the IPA. The private release requires GitHub access, and the IPA requires signing for installation. See [measured build timings and CI policy](docs/IPA_FIRST.md).
+
 ## Screenshots — Web smoke test
 
 Real TNDev web captures from Edge at 430 × 932, using synthetic notes, folders and media. Native iOS/Android visual parity remains to be validated.
