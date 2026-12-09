@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "TNDev",
+    "slug": "tndev",
+    "scheme": "tndev",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.tndev.app",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.tndev.app"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "TNDev usa suas fotos para anexar mídia às notas.",
+          "cameraPermission": "TNDev usa a câmera para capturar mídia.",
+          "microphonePermission": "TNDev usa o microfone para gravar mídia."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "TNDev usa o microfone para gravar notas de voz."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Use Face ID para revelar notas protegidas."
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Use Face ID para acessar suas notas protegidas."
+        }
+      ],
+      "expo-notifications"
+    ]
+  }
+}

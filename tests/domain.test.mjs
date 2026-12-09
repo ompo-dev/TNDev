@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {newNote,visibleNotes,assertNote,assertFolder,assertFolderPlacement} from '../src/domains/notes.ts';
+test('stable ID, empty draft, folder relation',()=>{const n=newNote('a','folder');assert.equal(n.id,'a');assert.equal(n.folderId,'folder');assert.equal(n.sealed,null);assertNote(n);});
+test('pinned priority and protected exclusion from text search',()=>{const a={...newNote('a'),text:'alpha',createdAt:1,pinned:true};const b={...newNote('b'),text:'beta',createdAt:2};const c={...newNote('c'),sealed:'ciphertext'};assert.equal(visibleNotes([b,c,a])[0].id,'a');assert.deepEqual(visibleNotes([a,b,c],'alpha').map(x=>x.id),['a']);});
+test('protected note cannot contain plaintext or unencrypted media',()=>{assert.throws(()=>assertNote({...newNote('a'),sealed:'cipher',text:'secret'}));assert.throws(()=>assertNote({...newNote('a'),sealed:'cipher',attachments:[{id:'b',kind:'image',uri:'file://x'}]}));});
+const vault={id:'vault',name:'Private',parentId:null,bookmarked:false,vault:true};
+test('vault rejects plaintext and accepts sealed notes',()=>{assert.throws(()=>assertFolderPlacement(newNote('note','vault'),[vault]));assert.doesNotThrow(()=>assertFolderPlacement({...newNote('note','vault'),sealed:'cipher'},[vault]));});
+test('vault nesting and folder cycles are rejected',()=>{assert.throws(()=>assertFolder({id:'child',name:'Child',parentId:'vault',bookmarked:false,vault:false},[vault],[]));assert.throws(()=>assertFolder({...vault,parentId:'vault'},[vault],[]));});
+test('a non-empty folder cannot become a vault while holding plaintext',()=>{assert.throws(()=>assertFolder(vault,[{...vault,vault:false}],[newNote('note','vault')]));});
+test('missing folder and parent fail instead of creating orphans',()=>{assert.throws(()=>assertFolderPlacement(newNote('note','missing'),[]));assert.throws(()=>assertFolder({...vault,parentId:'missing'},[],[]));});

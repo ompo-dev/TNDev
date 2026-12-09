@@ -1,0 +1,15 @@
+# Reuse manifest
+Original projects remain unchanged. Copy whole files or exact code ranges with local Zero-Write Engineering, record source commit/hash, inspect imports and add the minimum necessary platform/domain adapters. Never copy unrelated business logic or environment credentials.
+## GymNotes — dc0191f
+Initial 19 files copied using Zero-Write create operations (source SHA-256 scanned before each write; generatedChars=0):
+- src/components/atoms/{AppText,AppIcon,AppIcon.ios,GlassSurface,GlassSurface.ios,GlassSurfaceFallback,Logged}.tsx
+- src/components/molecules/NativeMenuButton.tsx
+- src/components/organisms/SheetFrame.tsx
+- src/components/onboarding/{onboardingNative,onboardingNative.ios}.ts
+- src/constants/theme.ts, src/hooks/use-colors.ts, src/core/log.ts, src/global.css
+- tsconfig.json, metro.config.js, LICENSE, .gitignore
+TNDev adapters/changes: note-specific SF/Lucide symbols, neutral/blue palette, native page-sheet header widths, web glass backing, diagnostic label redaction, TypeScript callback compatibility. Shared component bodies otherwise retained.
+## Openfy — 3b23f61
+Exact CDP helper (profile-web.mjs lines 16–37) copied into scripts/cdp.mjs using Zero-Write, then exported for TNDev synthetic web smoke tests. Architectural lessons adopted: bounded/logged commands, deduplication, request generation, persistent media path resolution, local-first and cancellation. Do not import Openfy's audio catalog or streaming identity rules into a note recorder. Continue inspecting both repos before any new implementation.
+## New code
+TNDev note and folder schemas, SQLite and browser repositories, Zustand note store, media/auth/reminder services, feed/folder/search/settings screens, editor and basic Markdown renderer represent a new domain and are not copied workout or music business logic.

@@ -1,0 +1,100 @@
+import {createServer} from 'node:http';
+import {spawn} from 'node:child_process';
+import {mkdtemp,readFile,rm,mkdir,writeFile,stat} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import assert from 'node:assert/strict';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {connect,connections} from './cdp.mjs';
+
+const root=path.resolve(process.argv[2]||'dist/web');
+const binary=process.env.TNDEV_BROWSER||path.join(process.env['ProgramFiles(x86)']||'','Microsoft/Edge/Application/msedge.exe');
+if(!existsSync(binary))throw Error('Chromium/Edge unavailable');
+const dir=await mkdtemp(path.join(os.tmpdir(),'tndev-smoke-'));
+const output='.expo/smoke';
+await mkdir(output,{recursive:true});
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.ttf':'font/ttf','.png':'image/png','.woff2':'font/woff2'};
+const server=createServer(async(req,res)=>{
+ try{
+  const request=new URL(req.url,'http://localhost');
+  let file=path.resolve(root,'.'+decodeURIComponent(request.pathname));
+  if(file!==root&&!file.startsWith(root+path.sep)){res.writeHead(403);res.end();return;}
+  if(!await stat(file).then(s=>s.isFile()).catch(()=>false)){
+    if(path.extname(file)){res.writeHead(404);res.end();return;}
+    file=path.join(root,'index.html');
+  }
+  res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'});
+  res.end(await readFile(file));
+ }catch{res.writeHead(500);res.end();}
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const url='http://127.0.0.1:'+server.address().port;
+const child=spawn(binary,['--headless=new','--remote-debugging-port=0','--user-data-dir='+dir,'--no-first-run','--disable-background-networking','--disable-extensions','--window-size=430,932','about:blank'],{stdio:'ignore'});
+try{
+ let port;
+ for(let i=0;i<100&&!port;i++){try{port=(await readFile(path.join(dir,'DevToolsActivePort'),'utf8')).split(/\r?\n/)[0];}catch{await sleep(100);}}
+ if(!port)throw Error('Browser debug port unavailable');
+ const targets=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+ const page=await connect(targets.find(t=>t.type==='page').webSocketDebuggerUrl);
+ const errors=[];
+ page.on('Runtime.exceptionThrown',e=>errors.push(e.exceptionDetails.exception?.description||e.exceptionDetails.text));
+ page.on('Fetch.requestPaused',async e=>{const u=new URL(e.request.url);const ok=u.origin===url;await page.send(ok?'Fetch.continueRequest':'Fetch.failRequest',ok?{requestId:e.requestId}:{requestId:e.requestId,errorReason:'BlockedByClient'}).catch(()=>{});});
+ await page.send('Runtime.enable');
+ await page.send('Fetch.enable',{patterns:[{urlPattern:'http*'}]});
+ await page.send('Emulation.setDeviceMetricsOverride',{width:430,height:932,deviceScaleFactor:1,mobile:false});
+ await page.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});
+ await page.send('Page.enable');
+ const evalJS=async expression=>{const r=await page.send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
+ const wait=async expression=>{for(let i=0;i<100;i++){try{if(await evalJS(expression))return;}catch{}if(errors.length)throw Error(errors[0]);await sleep(150);}throw Error('Timed out: '+expression+' body='+await evalJS('document.body.innerText'));};
+ const click=async label=>{const q='[aria-label="'+label+'"]';await wait('!!document.querySelector('+JSON.stringify(q)+')');await evalJS('document.querySelector('+JSON.stringify(q)+').click()');};
+ const shot=async name=>{const s=await page.send('Page.captureScreenshot',{format:'png'});await writeFile(path.join(output,name+'.png'),Buffer.from(s.data,'base64'));};
+ await page.send('Page.navigate',{url});
+ await wait("!!document.querySelector('[aria-label=\"Quick note\"]')");
+ await evalJS("document.querySelector('[aria-label=\"Quick note\"]').focus()");
+ await page.send('Input.insertText',{text:'TNDev synthetic smoke note'});
+ await click('Save note');
+ await wait("document.body.innerText.includes('TNDev synthetic smoke note')");
+ await wait("JSON.parse(localStorage.getItem('tndev:v1')||'{}').notes?.length===1");
+ await evalJS('document.activeElement?.blur()');
+ await sleep(500);
+ await shot('feed-dark');
+ await page.send('Page.reload');
+ await wait("document.body.innerText.includes('TNDev synthetic smoke note')");
+ await click('Open note');
+ await wait("document.body.innerText.includes('Saved item')");
+ await sleep(700);
+ await shot('editor-dark');
+ await click('Close');
+ await wait("!document.body.innerText.includes('Saved item')");
+ await click('Search');
+ await wait("!!document.querySelector('[aria-label=\"Search notes\"]')");
+ await evalJS("document.querySelector('[aria-label=\"Search notes\"]').focus()");
+ await page.send('Input.insertText',{text:'synthetic'});
+ await wait("document.body.innerText.includes('TNDev synthetic smoke note')");
+ await evalJS('document.activeElement?.blur()');
+ await sleep(500);
+ await shot('search-dark');
+ await click('Folders');
+ await click('Create folder');
+ await wait("!!document.querySelector('[aria-label=\"Folder name\"]')");
+ await evalJS("document.querySelector('[aria-label=\"Folder name\"]').focus()");
+ await page.send('Input.insertText',{text:'Project ideas'});
+ await click('Create');
+ await wait("JSON.parse(localStorage.getItem('tndev:v1')||'{}').folders?.some(f=>f.name==='Project ideas')");
+ await evalJS('document.activeElement?.blur()');
+ await sleep(500);
+ await shot('folders-dark');
+ await click('Settings');
+ await wait("document.body.innerText.includes('Appearance')");
+ await sleep(500);
+ await shot('settings-dark');
+ assert.deepEqual(errors,[]);
+ console.log('PASS: web boot, create note, persistence after reload, editor open/close, search, create folder, settings. No uncaught JS exceptions.');
+ console.log('Screenshots: '+output);
+}finally{
+ for(const socket of connections)socket.close();
+ child.kill();
+ server.close();
+ await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:300}).catch(()=>{});
+}
