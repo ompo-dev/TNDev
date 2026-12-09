@@ -29,6 +29,11 @@ on:
         options:
           - macos-26
           - macos-26-intel
+      ios_cold_build:
+        description: Desativar caches de compilacao iOS para diagnostico
+        required: true
+        default: false
+        type: boolean
 
 env:
   CI: "1"
@@ -346,6 +351,8 @@ jobs:
       contents: write
     env:
       IOS_BUILD_NUMBER: ${{ github.run_number }}
+      RCT_USE_PREBUILT_RNCORE: "1"
+      EXPO_USE_PRECOMPILED_MODULES: "1"
     steps:
       - name: Baixar projeto
         uses: actions/checkout@v6
@@ -357,11 +364,16 @@ jobs:
           cache: npm
 
       - name: Selecionar Xcode
+        id: ios-toolchain
+        shell: bash
         run: |
+          set -euo pipefail
           if [ -d /Applications/Xcode_26.6.app ]; then sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer; fi
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           uname -m
+          echo "id=$( { xcodebuild -version; xcrun --sdk iphoneos --show-sdk-version; uname -m; } | shasum -a 256 | cut -c1-24 )" >> "$GITHUB_OUTPUT"
+          echo "cores=$(sysctl -n hw.ncpu)" >> "$GITHUB_OUTPUT"
 
       - name: Restaurar cache do CocoaPods
         uses: actions/cache@v4
@@ -369,12 +381,28 @@ jobs:
           path: |
             ~/Library/Caches/CocoaPods
             ~/.cocoapods/repos
-          key: ${{ runner.os }}-${{ runner.arch }}-pods-${{ hashFiles('package-lock.json', 'app.json') }}
+            ~/Library/Caches/ReactNative
+          key: ${{ runner.os }}-${{ runner.arch }}-pods-v2-${{ hashFiles('package-lock.json', 'app.json') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-pods-
 
       - name: Instalar dependencias
-        run: npm ci --legacy-peer-deps
+        run: npm ci --legacy-peer-deps --prefer-offline --no-audit --no-fund
+
+      - name: Localizar cache do Metro iOS
+        id: ios-metro
+        shell: bash
+        run: echo "directory=$(node -p "require('node:path').join(require('node:os').tmpdir(), 'metro-cache')")" >> "$GITHUB_OUTPUT"
+
+      - name: Restaurar transformacoes Metro iOS
+        if: ${{ !inputs.ios_cold_build }}
+        uses: actions/cache/restore@v4
+        id: ios-metro-restore
+        with:
+          path: ${{ steps.ios-metro.outputs.directory }}
+          key: ios-metro-v1-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'metro.config.*', 'babel.config.*') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ios-metro-v1-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'metro.config.*', 'babel.config.*') }}-
 
       - name: Validar iOS antes de compilar
         run: |
@@ -395,6 +423,18 @@ jobs:
           cd ios
           pod install --no-repo-update
 
+      # Only cache compiler CAS objects, not .app, JS bundle or the build database.
+      # Xcode checks compiler inputs before reusing any result.
+      - name: Restaurar cache de compilacao Xcode
+        if: ${{ !inputs.ios_cold_build }}
+        id: ios-cas
+        uses: actions/cache/restore@v4
+        with:
+          path: build/CompilationCache.noindex
+          key: ios-cas-v1-${{ runner.arch }}-${{ steps.ios-toolchain.outputs.id }}-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ios-cas-v1-${{ runner.arch }}-${{ steps.ios-toolchain.outputs.id }}-${{ hashFiles('package-lock.json') }}-
+
       - name: Identificar workspace e scheme
         id: ios-project
         shell: bash
@@ -412,14 +452,24 @@ jobs:
           test -d "$WORKSPACE"
 
       - name: Compilar aplicativo para iPhone
+        id: ios-build
         timeout-minutes: 50
         shell: bash
+        env:
+          COLD_BUILD: ${{ inputs.ios_cold_build || false }}
         run: |
-          set -e
-          set -o pipefail
+          set -euo pipefail
           WORKSPACE="${{ steps.ios-project.outputs.workspace }}"
           SCHEME="${{ steps.ios-project.outputs.scheme }}"
           BUILD_JOBS="$(sysctl -n hw.ncpu)"
+          CACHE_FLAGS=()
+          if [ "$COLD_BUILD" != "true" ]; then
+            mkdir -p "$PWD/build/CompilationCache.noindex"
+            CACHE_FLAGS+=(COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES "COMPILATION_CACHE_CAS_PATH=$PWD/build/CompilationCache.noindex")
+          else
+            CACHE_FLAGS+=(COMPILATION_CACHE_ENABLE_CACHING=NO)
+          fi
+          START_SECONDS="$(date +%s)"
           xcodebuild \
             -workspace "$WORKSPACE" \
             -scheme "$SCHEME" \
@@ -437,8 +487,11 @@ jobs:
             GCC_GENERATE_DEBUGGING_SYMBOLS=NO \
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=YES \
+            "${CACHE_FLAGS[@]}" \
+            -showBuildTimingSummary \
             build \
             2>&1 | tee xcodebuild.log
+          echo "seconds=$(( $(date +%s) - START_SECONDS ))" >> "$GITHUB_OUTPUT"
 
       - name: Mostrar erros de compilacao
         if: failure()
@@ -508,6 +561,44 @@ jobs:
           path: xcodebuild.log
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Resumo de performance iOS
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### iOS build performance"
+            echo "- Host: $(uname -m), ${{ steps.ios-toolchain.outputs.cores }} logical CPUs"
+            echo "- Xcode compile: ${{ steps.ios-build.outputs.seconds }} seconds (successful builds)"
+            echo "- Compiler cache restored: ${{ steps.ios-cas.outputs.cache-matched-key }}"
+            echo "- Metro cache restored: ${{ steps.ios-metro-restore.outputs.cache-matched-key }}"
+            if [ -f xcodebuild.log ]; then
+              echo "- Compiler replay remarks: $(grep -ic 'replayed cache hit' xcodebuild.log || true)"
+              echo '~~~'
+              sed -n '/Build Timing Summary/,+35p' xcodebuild.log
+              echo '~~~'
+            fi
+            if [ -d build/CompilationCache.noindex ]; then
+              du -sh build/CompilationCache.noindex
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Save only after releasing the IPA: cache uploads must not delay delivery.
+      - name: Salvar cache de compilacao Xcode
+        if: ${{ success() && !inputs.ios_cold_build && steps.ios-build.outcome == 'success' }}
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: build/CompilationCache.noindex
+          key: ${{ steps.ios-cas.outputs.cache-primary-key }}
+
+      - name: Salvar transformacoes Metro iOS
+        if: ${{ success() && !inputs.ios_cold_build && steps.ios-build.outcome == 'success' }}
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: ${{ steps.ios-metro.outputs.directory }}
+          key: ${{ steps.ios-metro-restore.outputs.cache-primary-key }}
 
   gerar-apk:
     concurrency:

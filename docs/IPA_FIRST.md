@@ -20,3 +20,17 @@ Stable TNDev-unsigned.ipa is integrity checked, uploaded uncompressed (IPA is al
 The default remains macos-26, the same label used by GymNotes and Openfy. If GitHub repeatedly assigns a machine that never comes online, manually dispatch an iOS-only build on the standard macos-26-intel image. Both images provide Xcode 26.6; explicitly compile for arm64 iPhone devices regardless of host architecture. Concurrency is isolated by runner label so a stuck ARM allocation cannot block the Intel recovery job. Do not repeatedly launch duplicate recovery jobs. If both pools fail before checkout, this is a hosted-runner availability problem; changing application code cannot repair the host. This alternative has not yet been validated by a completed build.
 
     gh workflow run tndev-ci-cd.yml --ref main -f build_ios=true -f build_android=false -f publish_ota=false -f ios_runner=macos-26-intel
+
+## Compiler-cache optimization (2026-12-09)
+
+Baseline ARM run 48370838830: npm 26s, prebuild 1s, CocoaPods 67s, Xcode 758s, package 2s, publication 7s. Runner allocation/dependency delay was 398s. Intel recovery 48386430237: npm 71s, prebuild 5s, CocoaPods 164s; the job reached native compilation but was cancelled, so it cannot establish a completed IPA duration.
+
+The earlier build logs confirmed React Native Core, ReactNativeDependencies and Hermes were already prebuilt. Expo SDK 57 also enabled bundled precompiled modules; Reanimated, Worklets, Screens, SVG and other third-party pods without available local XCFrameworks still built from source. Do not force unsupported third-party prebuilt downloads into this local workflow.
+
+The new IPA job explicitly preserves supported Expo/RN prebuilt integration and enables Xcode 26 compilation caching (CAS) for all targets. Cache scope includes host architecture, actual Xcode and iPhone SDK identity, package lock hash, run ID and attempt. Restore compatible earlier snapshots, save after IPA publication. No cached app bundle, final IPA, native build database or arbitrary DerivedData reuse. Xcode validates compiler inputs before replay. CocoaPods and Hermes/RN artifact downloads are cached; Metro transform cache restores with dependency/config keys. npm uses offline preference and avoids an inline registry audit (this is not a substitute for a dedicated dependency security check).
+
+Every build still runs typecheck, domain tests, OTA tests, clean native prebuild, pod install, Xcode build and the normal embedded JS bundling phase. The IPA remains unsigned and fresh for the checked-out commit. Cache uploads cannot delay availability of the already-published IPA. Cache transfer, native link, assets, JS bundling and GitHub runner allocation can still dominate. Caches can be evicted by GitHub.
+
+For comparison, use the same runner label, source and toolchain. Build once with caching enabled to populate the cache, then dispatch another normal run after the first completes and its cache is saved. Compare Xcode timing summary, replay remarks, cache restore duration and wall-clock time to release. Set ios_cold_build=true to disable compilation/Metro cache for a control run; npm and CocoaPods download caches remain active. Do not claim a measured speedup until both runs complete.
+
+References: https://developer.apple.com/documentation/xcode-release-notes/xcode-26-release-notes ; https://docs.expo.dev/guides/prebuilt-expo-modules/
