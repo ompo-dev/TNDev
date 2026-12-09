@@ -40,6 +40,8 @@ interface SheetFrameProps {
   contentBottomInset?: number;
   /** 'sheet' = glass bottom card (default), 'full' = native iOS page sheet. */
   size?: "sheet" | "full";
+  /** The Settings tab uses the same full page without presenting another modal. */
+  embedded?: boolean;
 }
 
 export function SheetFrame({
@@ -58,6 +60,7 @@ export function SheetFrame({
   keyboardAwareScroll = false,
   contentBottomInset = 0,
   size = "sheet",
+  embedded = false,
 }: SheetFrameProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -144,7 +147,7 @@ export function SheetFrame({
                 styles.contentFull,
                 {
                   paddingTop: headerHeight + Spacing.four,
-                  paddingBottom: Spacing.four + insets.bottom + scrollBottomInset,
+                  paddingBottom: Spacing.four + (embedded ? 0 : insets.bottom) + scrollBottomInset,
                 },
               ]}
               showsVerticalScrollIndicator={false}
@@ -178,7 +181,7 @@ export function SheetFrame({
                 style={[StyleSheet.absoluteFill, styles.headerGlass]}
               />
             ) : null}
-            {handle}
+            {embedded ? null : handle}
             {header}
           </View>
           {overlay}
@@ -186,6 +189,7 @@ export function SheetFrame({
         </View>
     );
 
+    if (embedded) return visible ? page : null;
     return (
       <Modal
         visible={visible}

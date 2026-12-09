@@ -24,7 +24,7 @@ Fixed the asynchronous AES-GCM serialization regression; new encrypted notes are
 
 ## Screenshots — Web smoke test
 
-Real TNDev v0.4.0 web captures from Edge at 430 × 932, using synthetic notes, folders and media. Native iOS/Android visual parity remains to be validated.
+Real TNDev v0.4.1 web captures from Edge at 430 × 932, using synthetic notes, folders and media. Feed now uses the GymNotes DayScrollFrame and keyboard-driven footer, and settings uses the shared SheetFrame, rows, native select and option menu. Native iOS/Android visual parity remains to be validated. See [reuse provenance](docs/REUSE.md).
 
 | Feed | Saved item | Folders |
 | --- | --- | --- |
@@ -38,11 +38,11 @@ Feed layout regression: the composer stays above the tabs at both 430 × 932 and
 | --- | --- | --- |
 | ![Multimedia editor](docs/screenshots/media-editor-dark.png) | ![Search](docs/screenshots/search-dark.png) | ![Settings](docs/screenshots/settings-dark.png) |
 
-| Note menu | Folder menu | Appearance |
+| Note menu | Folder menu | Appearance menu |
 | --- | --- | --- |
 | ![Note menu](docs/screenshots/note-menu-dark.png) | ![Folder menu](docs/screenshots/folder-menu-dark.png) | ![Appearance](docs/screenshots/settings-appearance-dark.png) |
 
-| Privacy and security | Software updates |
+| Privacy and security | Inline software updates |
 | --- | --- |
 | <img src="docs/screenshots/settings-privacy-dark.png" width="220" alt="Privacy and security"/> | <img src="docs/screenshots/settings-updates-dark.png" width="220" alt="Software updates"/> |
 
