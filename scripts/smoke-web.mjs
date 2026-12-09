@@ -49,6 +49,21 @@ try{
  const wait=async expression=>{for(let i=0;i<100;i++){try{if(await evalJS(expression))return;}catch{}if(errors.length)throw Error(errors[0]);await sleep(150);}throw Error('Timed out: '+expression+' body='+await evalJS('document.body.innerText'));};
  const click=async label=>{const q='[aria-label="'+label+'"]';await wait('!!document.querySelector('+JSON.stringify(q)+')');await evalJS('document.querySelector('+JSON.stringify(q)+').click()');};
  const shot=async name=>{const s=await page.send('Page.captureScreenshot',{format:'png'});await writeFile(path.join(output,name+'.png'),Buffer.from(s.data,'base64'));};
+ if(process.env.TNDEV_BRAND_SMOKE==='1'){
+   const phases=[['loading','Opening TNDev'],['checking','Verificando'],['downloading','42%'],['ready','Update ready'],['applying','Aplicando'],['error','Tentar novamente'],['storage-error','Storage unavailable']];
+   for(const theme of ['dark','light']){
+     await page.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:theme}]});
+     for(const [phase,expected] of phases){
+       await page.send('Page.navigate',{url:url+'/brand-preview?phase='+phase});
+       await wait('document.body.innerText.includes('+JSON.stringify(expected)+')');
+       await sleep(400);
+       await shot('startup-'+phase+'-'+theme);
+     }
+   }
+   assert.deepEqual(errors,[]);
+   console.log('PASS: 14 actual component captures in fixture-only web build; illustrative OTA states, no real download.');
+ }
+ await page.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});
  await page.send('Page.navigate',{url});
  await wait("!!document.querySelector('[aria-label=\"Quick note\"]')");
  await evalJS("document.querySelector('[aria-label=\"Quick note\"]').focus()");

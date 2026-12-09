@@ -3,18 +3,26 @@
     "name": "TNDev",
     "slug": "tndev",
     "scheme": "tndev",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.tndev.app",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "icon": "./assets/tndev.icon"
     },
     "android": {
-      "package": "com.tndev.app"
+      "package": "com.tndev.app",
+      "icon": "./assets/images/tndev/dark-icon.png",
+      "adaptiveIcon": {
+        "backgroundColor": "#F7F6F8",
+        "foregroundImage": "./assets/images/tndev/foreground.png",
+        "monochromeImage": "./assets/images/tndev/monochrome.png"
+      }
     },
     "web": {
-      "bundler": "metro"
+      "bundler": "metro",
+      "favicon": "./assets/images/tndev/favicon.png"
     },
     "plugins": [
       "expo-router",
@@ -44,7 +52,21 @@
           "faceIDPermission": "Use Face ID para acessar suas notas protegidas."
         }
       ],
-      "expo-notifications"
-    ]
+      "expo-notifications",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#EFEFF4",
+          "image": "./assets/images/tndev/splash-icon.png",
+          "imageWidth": 120,
+          "dark": {
+            "backgroundColor": "#191714",
+            "image": "./assets/images/tndev/splash-icon.png",
+            "imageWidth": 120
+          }
+        }
+      ]
+    ],
+    "icon": "./assets/images/tndev/light-icon.png"
   }
 }

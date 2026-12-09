@@ -1,0 +1,9 @@
+import {useLocalSearchParams} from 'expo-router';
+import {AppUpdateScreen} from '@/components/organisms/AppUpdateScreen';
+import type {ComponentProps} from 'react';
+type Phase=ComponentProps<typeof AppUpdateScreen>['phase'];
+export default function Preview(){
+ const {phase}=useLocalSearchParams<{phase:Phase}>();
+ const p=phase??'loading';
+ return <AppUpdateScreen phase={p} progress={p==='downloading'?.42:undefined} onRetry={p==='error'||p==='storage-error'?()=>{}:undefined} onContinue={['checking','downloading','error','ready'].includes(p)?()=>{}:undefined} onApply={p==='ready'?()=>{}:undefined}/>;
+}
