@@ -66,6 +66,16 @@ try{
  await page.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});
  await page.send('Page.navigate',{url});
  await wait("!!document.querySelector('[aria-label=\"Quick note\"]')");
+ const composerAboveTabs=async()=>assert.equal(await evalJS("(()=>{const a=document.querySelector('[data-testid=\"feed-composer\"]');const b=document.querySelector('[aria-label=\"Feed\"][role=\"tab\"]');if(!a||!b)return false;const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return x.height>0&&x.bottom<=y.top+1})()"),true,'Composer must not overlap tabs');
+ await composerAboveTabs();
+ await evalJS("document.querySelector('[aria-label=\"Quick note\"]').focus()");
+ await page.send('Emulation.setDeviceMetricsOverride',{width:430,height:580,deviceScaleFactor:1,mobile:false});
+ await sleep(300);
+ await composerAboveTabs();
+ await shot('feed-compact-dark');
+ await page.send('Emulation.setDeviceMetricsOverride',{width:430,height:932,deviceScaleFactor:1,mobile:false});
+ await sleep(300);
+ await composerAboveTabs();
  await evalJS("document.querySelector('[aria-label=\"Quick note\"]').focus()");
  await page.send('Input.insertText',{text:'TNDev synthetic smoke note'});
  await click('Save note');

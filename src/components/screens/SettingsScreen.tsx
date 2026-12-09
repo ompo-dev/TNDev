@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {View,ScrollView,Appearance,Platform,Linking,Image,Alert} from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {TabScene} from '@/components/atoms/TabScene';
 import {AppText} from '@/components/atoms/AppText';
 import {SettingsRow} from '@/components/molecules/SettingsRow';
 import {Section,Divider,Chevron,PageSheet} from '@/components/organisms/settings/primitives';
@@ -17,7 +17,7 @@ export function SettingsScreen(){
  useEffect(()=>{void AsyncStorage.getItem('tndev.theme').then(v=>{if(v&&themes.some(t=>t.value===v))setTheme(v);}).catch(()=>{});},[]);
  function change(value:string){if(!themes.some(t=>t.value===value))return;setTheme(value);Appearance.setColorScheme(value==='system'?'unspecified':value as 'light'|'dark');void AsyncStorage.setItem('tndev.theme',value).catch(()=>Alert.alert('Settings','Unable to save appearance preference'));}
  const text=(s:string)=> <AppText variant="secondary">{s}</AppText>;
- return <SafeAreaView edges={['top']} style={{flex:1,backgroundColor:c.background}}><TopBar title="Settings"/><ScrollView contentContainerStyle={{padding:16,gap:24,paddingBottom:30}} showsVerticalScrollIndicator={false}>
+ return <TabScene style={{flex:1,backgroundColor:c.background}}><TopBar title="Settings"/><ScrollView contentContainerStyle={{padding:16,gap:24,paddingBottom:30}} showsVerticalScrollIndicator={false}>
  <View style={{alignItems:'center',gap:6,paddingVertical:10}}><Image source={require('../../../assets/images/tndev/splash-icon.png')} style={{width:82,height:82}}/><AppText variant="heading">TNDev</AppText><AppText variant="secondary">Take Notes Dev</AppText></View>
  <Section label="Preferences"><SettingsRow icon="contrast" iconColor="#8B5CF6" title="Appearance" trailing={<><AppText variant="secondary">{themes.find(t=>t.value===theme)?.label}</AppText><Chevron/></>} onPress={()=>setSheet('appearance')}/><Divider/><SettingsRow icon="lock" iconColor="#2E9BFF" title="Privacy & security" trailing={<Chevron/>} onPress={()=>setSheet('privacy')}/></Section>
  <Section label="Data"><SettingsRow icon="folder" iconColor="#2E9BFF" title="Storage" subtitle={notes.length+' notes · '+folders.length+' folders'} trailing={<Chevron/>} onPress={()=>setSheet('storage')}/></Section>
@@ -30,5 +30,5 @@ export function SettingsScreen(){
  {sheet==='storage'&&<Section label="On this device"><SettingsRow icon="fileText" title="Notes" trailing={text(String(notes.length))}/><Divider/><SettingsRow icon="folder" title="Folders" trailing={text(String(folders.length))}/><Divider/><SettingsRow icon="info" title="Storage engine" trailing={text(Platform.OS==='web'?'Browser':'SQLite')}/></Section>}
  {sheet==='updates'&&<UpdateSettings/>}
  </View></PageSheet>}
- </SafeAreaView>;
+ </TabScene>;
 }
