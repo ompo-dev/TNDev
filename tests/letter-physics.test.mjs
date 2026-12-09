@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {pushLetters,stepLetters,captureScramble} from '../src/domains/letterPhysics.ts';
+test('swipe applies local force and spin, not global randomization',()=>{const a={x:20,y:20,vx:0,vy:0,angle:0,spin:0},b={...a,x:200};const p=pushLetters([a,b],15,20,30,3);assert.ok(p[0].vx>0);assert.notEqual(p[0].spin,0);assert.equal(p[1],b);assert.equal(a.vx,0);});
+test('movement decays and bounces at bounds',()=>{const p=stepLetters([{x:95,y:20,vx:20,vy:0,angle:0,spin:5}],100,100)[0];assert.equal(p.x,100);assert.ok(p.vx<0);assert.ok(Math.abs(p.vx)<20);assert.equal(p.angle,5);});
+test('saved gesture layout is normalized, fixed length and contains no glyphs',()=>{const p=captureScramble([{x:30,y:60,vx:0,vy:0,angle:725,spin:0}],100,100,()=>.5);assert.equal(p.length,240);assert.deepEqual(p[0],{x:.3,y:.6,angle:5});assert.deepEqual(Object.keys(p[0]),['x','y','angle']);});

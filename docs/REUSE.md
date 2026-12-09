@@ -1,4 +1,5 @@
 # Reuse manifest
+v0.2: Openfy CI/CD, temporary OTA server, health checker, pointer writer, public verification, Tunnelmole adapter, three test files and OTA client/startup hooks copied via Zero-Write with source SHA-256. Adapted app IDs, private pointer import, signing, and removed music-specific steps. No credentials copied.
 Original projects remain unchanged. Copy whole files or exact code ranges with local Zero-Write Engineering, record source commit/hash, inspect imports and add the minimum necessary platform/domain adapters. Never copy unrelated business logic or environment credentials.
 ## GymNotes — dc0191f
 Initial 19 files copied using Zero-Write create operations (source SHA-256 scanned before each write; generatedChars=0):

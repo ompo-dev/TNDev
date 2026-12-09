@@ -65,6 +65,29 @@ try{
  await wait("document.body.innerText.includes('Saved item')");
  await sleep(700);
  await shot('editor-dark');
+ if(process.env.TNDEV_MEDIA_SMOKE==='1'){
+   const fixtureDir=await mkdtemp(path.join(os.tmpdir(),'tndev-media-'));
+   try{
+     const imagePath=path.join(fixtureDir,'photo.png'),audioPath=path.join(fixtureDir,'voice.wav'),videoPath=path.join(fixtureDir,'clip.webm');
+     const png=await evalJS("(()=>{const c=document.createElement('canvas');c.width=160;c.height=100;const x=c.getContext('2d');x.fillStyle='#008ff5';x.fillRect(0,0,160,100);x.fillStyle='#fff';x.fillRect(20,20,120,60);return c.toDataURL().split(',')[1]})()");
+     await writeFile(imagePath,Buffer.from(png,'base64'));
+     const wav=Buffer.alloc(44+16000);wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(16000,40);for(let i=0;i<8000;i++)wav.writeInt16LE(Math.round(Math.sin(i*2*Math.PI*440/8000)*1000),44+i*2);await writeFile(audioPath,wav);
+     const video=await evalJS("(async()=>{const c=document.createElement('canvas');c.width=160;c.height=100;const x=c.getContext('2d');x.fillStyle='blue';x.fillRect(0,0,160,100);const stream=c.captureStream(12);const r=new MediaRecorder(stream,{mimeType:'video/webm'});const chunks=[];r.ondataavailable=e=>chunks.push(e.data);const done=new Promise(resolve=>r.onstop=resolve);r.start();await new Promise(resolve=>setTimeout(resolve,180));x.fillStyle='red';x.fillRect(0,0,80,100);await new Promise(resolve=>setTimeout(resolve,180));r.stop();await done;stream.getTracks().forEach(t=>t.stop());const blob=new Blob(chunks,{type:'video/webm'});return await new Promise(resolve=>{const f=new FileReader();f.onload=()=>resolve(f.result.split(',')[1]);f.readAsDataURL(blob)})})()");
+     await writeFile(videoPath,Buffer.from(video,'base64'));
+     await page.send('Page.setInterceptFileChooserDialog',{enabled:true});
+     let chosen=null;page.on('Page.fileChooserOpened',e=>{chosen=e.backendNodeId;});
+     const select=async(label,file)=>{chosen=null;const q='[aria-label="'+label+'"]';await wait('!!document.querySelector('+JSON.stringify(q)+')');const rect=await evalJS('(()=>{const e=document.querySelector('+JSON.stringify(q)+');e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');await page.send('Input.dispatchMouseEvent',{type:'mousePressed',...rect,button:'left',clickCount:1});await page.send('Input.dispatchMouseEvent',{type:'mouseReleased',...rect,button:'left',clickCount:1});for(let i=0;i<100&&!chosen;i++)await sleep(50);assert.ok(chosen,'file chooser opened: '+label);await page.send('DOM.setFileInputFiles',{files:[file],backendNodeId:chosen});};
+     await click('Attach photos or videos');await select('Choose photos',imagePath);await wait("document.querySelectorAll('[aria-label=\"Remove attachment\"]').length===1");
+     await select('Audio file',audioPath);await wait("document.querySelectorAll('[aria-label=\"Remove attachment\"]').length===2");
+     await click('Attach photos or videos');await select('Choose videos',videoPath);await wait("document.querySelectorAll('[aria-label=\"Remove attachment\"]').length===3");
+     await shot('media-editor-dark');
+     await click('Close');await wait("JSON.parse(localStorage.getItem('tndev:v1')).notes[0].attachments.length===3");
+     await page.send('Page.reload');await wait("document.body.innerText.includes('TNDev synthetic smoke note')");
+     await click('Open note');await wait("document.querySelectorAll('[aria-label=\"Remove attachment\"]').length===3");
+     assert.deepEqual(await evalJS("JSON.parse(localStorage.getItem('tndev:v1')).notes[0].attachments.map(a=>a.kind).sort()"),['audio','image','video']);
+     console.log('PASS: photo, audio and video imported through OS file chooser, persisted and restored');
+   }finally{await rm(fixtureDir,{recursive:true,force:true}).catch(()=>{});}
+ }
  await click('Close');
  await wait("!document.body.innerText.includes('Saved item')");
  await click('Search');

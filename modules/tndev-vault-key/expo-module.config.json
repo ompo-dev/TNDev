@@ -1,0 +1,16 @@
+{
+  "platforms": [
+    "apple",
+    "android"
+  ],
+  "apple": {
+    "modules": [
+      "TNDevVaultKeyModule"
+    ]
+  },
+  "android": {
+    "modules": [
+      "expo.modules.tndevvaultkey.TNDevVaultKeyModule"
+    ]
+  }
+}
