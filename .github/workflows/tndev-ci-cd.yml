@@ -140,12 +140,6 @@ jobs:
           echo "### Bundle OTA preparado" >> "$GITHUB_STEP_SUMMARY"
           echo "Exportacao iOS/Android: ${EXPORT_SECONDS}s. Preparacao executada em paralelo as validacoes; ainda nao publicada." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Informar status da assinatura OTA
-        if: vars.TNDEV_OTA_ENABLED != 'true'
-        run: |
-          echo "::notice::Bundle preparado; publicacao OTA desabilitada ate provisionar assinatura."
-          echo "Publicacao desabilitada por configuracao de assinatura, nao pelo IPA ou APK." >> "$GITHUB_STEP_SUMMARY"
-
       - name: Enviar bundle preparado deste run
         uses: actions/upload-artifact@v4
         with:
@@ -165,7 +159,7 @@ jobs:
       - validar
       - testar
       - preparar-ota
-    if: vars.TNDEV_OTA_ENABLED == 'true' && (github.event_name == 'push' || inputs.publish_ota)
+    if: github.event_name == 'push' || inputs.publish_ota
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
@@ -173,6 +167,18 @@ jobs:
     steps:
       - name: Baixar projeto
         uses: actions/checkout@v6
+
+      - name: Verificar configuracao de assinatura OTA
+        env:
+          OTA_SIGNING_KEY: ${{ secrets.TNDEV_OTA_SIGNING_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s certs/ota-certificate.pem || { echo "::error::Missing public OTA certificate"; exit 1; }
+          if [ -z "$OTA_SIGNING_KEY" ]; then
+            echo "::error::Configure repository Actions secret TNDEV_OTA_SIGNING_KEY before publishing. IPA and APK remain independent."
+            exit 1
+          fi
 
       - name: Configurar Node.js
         uses: actions/setup-node@v7
