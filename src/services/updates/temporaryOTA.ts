@@ -40,7 +40,7 @@ const isTemporaryUpdateUrl = (value: unknown): value is string => {
     const url = new URL(value);
     return (
       url.protocol === 'https:' &&
-      /^[a-z0-9-]+\.(?:trycloudflare\.com|tunnelmole\.net)$/i.test(url.hostname) &&
+      /^[a-z0-9-]+\.trycloudflare\.com$/i.test(url.hostname) &&
       !url.port &&
       url.pathname === '/api/manifest' &&
       !url.search &&

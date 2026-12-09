@@ -4,7 +4,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 export async function verifyPublicOta({origin,runtimeVersion,updateId,fetchImpl=fetch,certificate}){
-  if(!/^https:\/\/[a-z0-9-]+\.(?:trycloudflare\.com|tunnelmole\.net)$/i.test(origin))throw Error('Unexpected OTA origin');
+  if(!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin))throw Error('Unexpected OTA origin');
   const download=async(url,options={})=>fetchImpl(url,{...options,redirect:'error',signal:AbortSignal.timeout(60000)});
   for(const platform of ['ios','android']){
     const response=await download(origin+'/api/manifest',{headers:{'expo-platform':platform,'expo-runtime-version':runtimeVersion,'expo-protocol-version':'1',accept:'application/expo+json'}});

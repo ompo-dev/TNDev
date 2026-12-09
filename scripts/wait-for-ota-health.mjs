@@ -38,7 +38,7 @@ export async function waitForOtaHealth({
       let origin = url;
       if (tunnelLog) {
         const log = await readFile(tunnelLog, 'utf8');
-        origin = log.match(/https:\/\/[a-z0-9-]+\.(?:trycloudflare\.com|tunnelmole\.net)(?=\s|$)/gi)?.at(-1);
+        origin = log.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com(?=\s|$)/gi)?.at(-1);
       }
       if (origin) {
         const response = await fetchImpl(`${origin}/health`, {

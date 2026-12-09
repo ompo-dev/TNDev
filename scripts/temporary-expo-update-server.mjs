@@ -47,7 +47,7 @@ const assetContentType = (extension) => {
 
 const getPublicBaseUrl = (request) => {
   const host = request.headers['x-forwarded-host'] || request.headers.host || '';
-  if (typeof host !== 'string' || !/^[a-z0-9-]+\.(?:trycloudflare\.com|tunnelmole\.net)$/i.test(host)) {
+  if (typeof host !== 'string' || !/^[a-z0-9-]+\.trycloudflare\.com$/i.test(host)) {
     throw new Error('Request host is not an approved OTA tunnel hostname.');
   }
   return `https://${host}`;

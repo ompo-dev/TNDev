@@ -44,7 +44,7 @@ export async function writeTemporaryOTAPointer(args) {
     const url = new URL(updateUrl);
     if (
       url.protocol !== 'https:' ||
-      !/^[a-z0-9-]+\.(?:trycloudflare\.com|tunnelmole\.net)$/i.test(url.hostname) ||
+      !/^[a-z0-9-]+\.trycloudflare\.com$/i.test(url.hostname) ||
       url.port || url.username || url.password ||
       url.pathname !== '/api/manifest' ||
       url.search ||
