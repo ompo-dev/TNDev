@@ -34,3 +34,9 @@ Every build still runs typecheck, domain tests, OTA tests, clean native prebuild
 For comparison, use the same runner label, source and toolchain. Build once with caching enabled to populate the cache, then dispatch another normal run after the first completes and its cache is saved. Compare Xcode timing summary, replay remarks, cache restore duration and wall-clock time to release. Set ios_cold_build=true to disable compilation/Metro cache for a control run; npm and CocoaPods download caches remain active. Do not claim a measured speedup until both runs complete.
 
 References: https://developer.apple.com/documentation/xcode-release-notes/xcode-26-release-notes ; https://docs.expo.dev/guides/prebuilt-expo-modules/
+
+## Follow-up audit
+
+Run 48391532049 succeeded: Xcode 1099s (18m19s), CocoaPods 94s, npm 36s, release published at 20:16:25 UTC. Cold compiler cache creation is not a speedup versus the earlier 758s Xcode baseline. Saved CAS 256.15 MiB, Metro 11.87 MiB. New restore fallback stays within the same host architecture and toolchain even if the package lock changes; compiler and Metro validate content keys. No complete warm-cache benchmark yet. Documentation-only pushes are ignored. Release retries verify the existing tag's commit before replacing assets, and compare release build numbers before promoting latest. Android removes redundant Gradle help invocation and enables build cache. Inline npm audits removed from CI install steps; dependency audits should run separately. IPA and OTA remain independent; signing is not provisioned.
+
+Run 48406100446: Linux tests and validation passed; OTA bundle export finished in 130s from job start while IPA had not acquired a runner. Previous IPA runs were cancelled; available job metadata does not establish the cancellation actor. Hosted macOS allocation is outside YAML control. The fallback runner remains a manual recovery option; it is not a guaranteed faster compiler.

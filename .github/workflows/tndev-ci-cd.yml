@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'AGENTS.md'
   workflow_dispatch:
     inputs:
       publish_ota:
@@ -56,7 +60,7 @@ jobs:
           cache: npm
 
       - name: Instalar dependencias
-        run: npm ci --legacy-peer-deps
+        run: npm ci --legacy-peer-deps --prefer-offline --no-audit --no-fund
 
       - name: Validar TypeScript
         run: npm run typecheck
@@ -77,7 +81,7 @@ jobs:
           cache: npm
 
       - name: Instalar dependencias
-        run: npm ci --legacy-peer-deps
+        run: npm ci --legacy-peer-deps --prefer-offline --no-audit --no-fund
 
       - name: Rodar testes
         run: npm test
@@ -104,7 +108,7 @@ jobs:
           cache: npm
 
       - name: Instalar dependencias
-        run: npm ci --legacy-peer-deps
+        run: npm ci --legacy-peer-deps --prefer-offline --no-audit --no-fund
 
       - name: Localizar cache do Metro
         id: metro-cache
@@ -148,6 +152,7 @@ jobs:
           name: TNDev-OTA-export-${{ github.run_id }}
           path: ${{ runner.temp }}/tndev-ota-export.tar.gz
           compression-level: 0
+          overwrite: true
           if-no-files-found: error
           retention-days: 1
 
@@ -411,6 +416,7 @@ jobs:
           key: ios-metro-v1-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'metro.config.*', 'babel.config.*') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ios-metro-v1-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'metro.config.*', 'babel.config.*') }}-
+            ios-metro-v1-${{ runner.arch }}-
 
       - name: Validar iOS antes de compilar
         run: |
@@ -442,6 +448,7 @@ jobs:
           key: ios-cas-v1-${{ runner.arch }}-${{ steps.ios-toolchain.outputs.id }}-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ios-cas-v1-${{ runner.arch }}-${{ steps.ios-toolchain.outputs.id }}-${{ hashFiles('package-lock.json') }}-
+            ios-cas-v1-${{ runner.arch }}-${{ steps.ios-toolchain.outputs.id }}-
 
       - name: Identificar workspace e scheme
         id: ios-project
@@ -545,6 +552,7 @@ jobs:
           name: TNDev-iOS-unsigned
           path: TNDev-unsigned.ipa
           compression-level: 0
+          overwrite: true
           if-no-files-found: error
           retention-days: 7
 
@@ -557,7 +565,19 @@ jobs:
           VERSION="$(node -p "require('./app.json').expo.version")"
           TAG="v${VERSION}-${GITHUB_RUN_NUMBER}"
           cp assets/images/tndev/light-icon.png icon.png
-          gh release create "$TAG" TNDev-unsigned.ipa icon.png --target "$GITHUB_SHA" --title "TNDev ${VERSION} iOS (build ${GITHUB_RUN_NUMBER})" --notes "Unsigned IPA; requires signing before installation." --latest
+          # A rerun must update its own assets rather than fail on an existing tag.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            TAG_SHA="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)"
+            test "$TAG_SHA" = "$GITHUB_SHA" || { echo "::error::Release tag belongs to a different commit"; exit 1; }
+            gh release upload "$TAG" TNDev-unsigned.ipa icon.png --clobber
+          else
+            gh release create "$TAG" TNDev-unsigned.ipa icon.png --target "$GITHUB_SHA" --title "TNDev ${VERSION} iOS (build ${GITHUB_RUN_NUMBER})" --notes "Unsigned IPA; requires signing before installation." --latest=false
+          fi
+          # Do not promote an older recovery build over an already released newer build.
+          NEWEST="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' | sed -nE 's/^v[0-9]+\.[0-9]+\.[0-9]+-([0-9]+)$/\1/p' | awk 'BEGIN { max=0 } $1+0>max { max=$1+0 } END { print max }')"
+          if [ "${NEWEST:-0}" -le "$GITHUB_RUN_NUMBER" ]; then
+            gh release edit "$TAG" --latest
+          fi
           echo "### IPA iOS pronto" >> "$GITHUB_STEP_SUMMARY"
           echo "[TNDev-unsigned.ipa](https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/TNDev-unsigned.ipa)" >> "$GITHUB_STEP_SUMMARY"
 
@@ -567,6 +587,7 @@ jobs:
         with:
           name: TNDev-iOS-build-log
           path: xcodebuild.log
+          overwrite: true
           if-no-files-found: ignore
           retention-days: 7
 
@@ -581,7 +602,8 @@ jobs:
             echo "- Compiler cache restored: ${{ steps.ios-cas.outputs.cache-matched-key }}"
             echo "- Metro cache restored: ${{ steps.ios-metro-restore.outputs.cache-matched-key }}"
             if [ -f xcodebuild.log ]; then
-              echo "- Compiler replay remarks: $(grep -ic 'replayed cache hit' xcodebuild.log || true)"
+              echo "- Compiler cache hits: $(grep -ic 'note: cache hit:' xcodebuild.log || true)"
+              echo "- Compiler cache misses: $(grep -ic 'note: cache miss:' xcodebuild.log || true)"
               echo '~~~'
               sed -n '/Build Timing Summary/,+35p' xcodebuild.log
               echo '~~~'
@@ -647,7 +669,7 @@ jobs:
             ${{ runner.os }}-gradle-
 
       - name: Instalar dependencias
-        run: npm ci --legacy-peer-deps
+        run: npm ci --legacy-peer-deps --prefer-offline --no-audit --no-fund
 
       - name: Gerar projeto nativo Android
         run: |
@@ -663,9 +685,7 @@ jobs:
           set -e
           cd android
           chmod +x gradlew
-          ./gradlew help --no-daemon --max-workers=2 \
-            '-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m'
-          ./gradlew :app:assembleRelease --no-daemon --max-workers=2 \
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=2 --build-cache \
             '-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError' \
             -Pkotlin.compiler.execution.strategy=in-process
           APK="$PWD/app/build/outputs/apk/release/app-release.apk"
@@ -691,12 +711,18 @@ jobs:
           set -e
           VERSION="$(node -p "require('./app.json').expo.version")"
           TAG="v${VERSION}-android-${{ github.run_number }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            TAG_SHA="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)"
+            test "$TAG_SHA" = "$GITHUB_SHA" || exit 1
+            gh release upload "$TAG" TNDev-android.apk --clobber
+          else
           gh release create "$TAG" \
             TNDev-android.apk \
             --target "${{ github.sha }}" \
             --title "TNDev ${VERSION} Android (build ${{ github.run_number }})" \
             --notes "Build Android nao-assinado." \
             --latest=false
+          fi
 
       - name: Enviar APK para download
         if: success()
@@ -704,5 +730,7 @@ jobs:
         with:
           name: TNDev-Android-release
           path: TNDev-android.apk
+          compression-level: 0
+          overwrite: true
           if-no-files-found: error
           retention-days: 7
