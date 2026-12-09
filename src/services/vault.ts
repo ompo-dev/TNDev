@@ -4,6 +4,7 @@ import {Platform} from 'react-native';
 import {requireOptionalNativeModule} from 'expo';
 import {AESEncryptionKey,AESSealedData,aesEncryptAsync,aesDecryptAsync} from 'expo-crypto';
 import {parseSealed,serializeSealed} from '@/domains/vaultEncoding';
+import {unwrapMediaSealed} from '@/domains/vaultMedia';
 const legacyKey='tndev.vault.v1';
 const legacyOptions={requireAuthentication:true,authenticationPrompt:'Reveal protected note',keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY};
 const nativeKey=requireOptionalNativeModule<{getOrCreate:(create:boolean)=>Promise<string>}>('TNDevVaultKey');
@@ -30,7 +31,15 @@ function makeSession(k:Awaited<ReturnType<typeof AESEncryptionKey.generate>>,ver
   if(parsed.version!==version)throw Error('Note key version does not match');
   return new TextDecoder().decode(await aesDecryptAsync(AESSealedData.fromCombined(parsed.payload),k,{additionalData:new TextEncoder().encode(id)}));
  };
- return {decrypt,encrypt:async(text:string,id:string)=>{
+ const decryptBytes=async(value:Uint8Array,id:string)=>aesDecryptAsync(AESSealedData.fromCombined(value),k,{additionalData:new TextEncoder().encode(id)});
+ const encryptBytes=async(bytes:Uint8Array,id:string)=>{
+  const data=await aesEncryptAsync(bytes,k,{additionalData:new TextEncoder().encode(id)});
+  const value=await data.combined('bytes');
+  const check=await decryptBytes(value,id);
+  if(check.length!==bytes.length||!check.every((v,i)=>v===bytes[i]))throw Error('Protected media encryption verification failed');
+  return value;
+ };
+ return {decrypt,decryptBytes,encryptBytes,encrypt:async(text:string,id:string)=>{
   const data=await aesEncryptAsync(new TextEncoder().encode(text),k,{additionalData:new TextEncoder().encode(id)});
   const sealed=await serializeSealed(data.combined('base64'),version);
   if(await decrypt(sealed,id)!==text)throw Error('Encryption verification failed. The original note was not changed.');
@@ -40,7 +49,7 @@ function makeSession(k:Awaited<ReturnType<typeof AESEncryptionKey.generate>>,ver
 // Preserve previously encrypted notes: legacy key access still uses its
 // original biometric restriction; no silent replacement of that key.
 export async function openNoteVault(sealed:string){
- if(parseSealed(sealed).version==='v2')return openVault();
+ if(parseSealed(unwrapMediaSealed(sealed)).version==='v2')return openVault();
  await authenticateVault();
  const raw=await SecureStore.getItemAsync(legacyKey,legacyOptions);
  if(!raw)throw Error('Original biometric key unavailable. The note was not changed.');

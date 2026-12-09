@@ -24,7 +24,7 @@ Fixed the asynchronous AES-GCM serialization regression; new encrypted notes are
 
 ## Screenshots — Web smoke test
 
-Real TNDev v0.4.1 web captures from Edge at 430 × 932, using synthetic notes, folders and media. Feed now uses the GymNotes DayScrollFrame and keyboard-driven footer, and settings uses the shared SheetFrame, rows, native select and option menu. Native iOS/Android visual parity remains to be validated. See [reuse provenance](docs/REUSE.md).
+Real TNDev v0.4.1 web captures from Edge at 430 × 932, using synthetic notes, folders and media. Feed uses GymNotes DayScrollFrame and keyboard-driven footer. Settings is accessed from the Feed header after the filter, not a tab; editor and settings reuse SheetFrame inside the tab scene. Native iOS/Android visual parity remains to be validated. See [reuse provenance](docs/REUSE.md).
 
 | Feed | Saved item | Folders |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ Feed layout regression: the composer stays above the tabs at both 430 × 932 and
 
 The multimedia smoke test imports an image, audio and video through the file picker, saves the note and verifies that all three attachments survive a page reload.
 
-Face ID/device-passcode unlock, vault authentication, native camera and recording, and the protected-note gesture animation require native device validation. No native screenshots are represented by the web gallery.
+Face ID/device-passcode unlock, vault authentication, native camera and recording, protected-note gesture and encrypted media restore require native device validation. Multimedia protection uses authenticated chunk encryption and transient playback files, with explicit size limits and cleanup documented in [architecture](docs/ARCHITECTURE.md). No native screenshots are represented by the web gallery.
 
 ## Branding — TNDev v0.3.0
 

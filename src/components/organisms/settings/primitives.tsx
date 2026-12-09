@@ -249,6 +249,7 @@ function HeaderIconButton({
 
 export function PageSheet({
   visible,
+  embedded = false,
   title,
   onClose,
   onDismiss,
@@ -261,6 +262,7 @@ export function PageSheet({
   scroll,
 }: {
   visible: boolean;
+  embedded?: boolean;
   title: string;
   onClose: () => void;
   onDismiss?: () => void;
@@ -277,6 +279,7 @@ export function PageSheet({
   return (
     <SheetFrame
       visible={visible}
+      embedded={embedded}
       title={title}
       onClose={onClose}
       onDismiss={onDismiss}

@@ -1,25 +1,82 @@
 import {useEffect,useRef,useState} from 'react';
-import {View,TextInput,Switch,Platform,Modal} from 'react-native';
-import * as Updates from 'expo-updates';
-import {AppUpdateScreen} from './AppUpdateScreen';
-import type {AppUpdatePhase} from '@/hooks/useOTAStartupUpdate';
+import {View,StyleSheet,Alert} from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import {SettingsRow} from '@/components/molecules/SettingsRow';
-import {Section,Divider,Toggle,Chevron} from './settings/primitives';
+import {Section,Divider,Toggle,Chevron,TINT} from './settings/primitives';
 import {AppText} from '@/components/atoms/AppText';
-import {PillAction} from '@/components/molecules/Controls';
-import {useColors} from '@/hooks/use-colors';
 import {getAppSettings,setAutomaticUpdates} from '@/services/updateSettings';
 import {registerTemporaryOTAPointer} from '@/services/updates/temporaryOTA';
 import {checkForOTAUpdateNow} from '@/hooks/useOTAUpdates';
+
 export function UpdateSettings(){
- const c=useColors(),enabled=Platform.OS!=='web'&&!__DEV__&&Updates.isEnabled;
- const [auto,setAuto]=useState(true),[pointer,setPointer]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);const inFlight=useRef(false);const native=Updates.useUpdates();const [phase,setPhase]=useState<AppUpdatePhase|'ready'>('idle');const lastImport=useRef(false);
- useEffect(()=>{void getAppSettings().then(s=>setAuto(s.automaticUpdates)).catch(()=>{});},[]);
- async function action(importPointer:boolean){if(inFlight.current||!enabled)return;inFlight.current=true;lastImport.current=importPointer;setBusy(true);setPhase('checking');try{
-  if(importPointer){const result=await registerTemporaryOTAPointer(pointer);setPointer('');setStatus(result.status);if(result.status==='restart-required'){setPhase('idle');return;}}
-  const result=await checkForOTAUpdateNow('manual',()=>true,{onDownloading:()=>{setStatus('Downloading…');setPhase('downloading');}},{pendingOnly:true});setStatus(result.status);setPhase(result.status==='downloaded'?'ready':result.status==='error'||result.status==='download-failed'?'error':'idle');
- }catch(e){setStatus(e instanceof Error?e.message:String(e));setPhase('error');}finally{inFlight.current=false;setBusy(false);}}
- async function apply(){if(inFlight.current)return;inFlight.current=true;setPhase('applying');try{await Updates.reloadAsync();}catch(e){setStatus(String(e));setPhase('error');}finally{inFlight.current=false;}}
- const dismiss=()=>{if(!inFlight.current&&phase!=='applying')setPhase('idle');};
- return <View style={{gap:20}}><Section label="Software update"><SettingsRow icon="refresh" title="Update status" subtitle={enabled?'Signed native OTA updates · runtime '+Updates.runtimeVersion:'Install a native build configured for signed OTA updates.'}/>{enabled&&<><Divider/><SettingsRow icon="refresh" title="Automatic updates" trailing={<Toggle value={auto} label="Automatic updates" onValueChange={v=>{void setAutomaticUpdates(v).then(()=>setAuto(v)).catch(()=>setStatus('Unable to save setting'));}}/>}/><Divider/><SettingsRow icon="refresh" title="Check for updates" disabled={busy} trailing={<Chevron/>} onPress={()=>void action(false)}/></>}</Section>{enabled&&<Section label="Private release"><View style={{padding:16,gap:12}}><TextInput multiline accessibilityLabel="OTA pointer JSON" value={pointer} onChangeText={setPointer} placeholder="Paste private release pointer JSON" placeholderTextColor={c.textTertiary} style={{minHeight:62,color:c.text}}/><PillAction label="Import OTA pointer" disabled={busy||!pointer.trim()} onPress={()=>void action(true)}/></View></Section>}{!!status&&<AppText variant="secondary">{status==='restart-required'?'Close and reopen the app during the active OTA window.':status}</AppText>}<Modal visible={phase!=='idle'} animationType="fade" onRequestClose={dismiss}><View style={{flex:1,backgroundColor:c.background}}><AppUpdateScreen phase={phase} progress={native.isDownloading?native.downloadProgress:undefined} onContinue={busy?undefined:dismiss} onRetry={()=>void action(lastImport.current)} onApply={()=>void apply()}/></View></Modal></View>;
+ const [automaticUpdates,setAutomatic]=useState(true);
+ const [checkingUpdate,setCheckingUpdate]=useState(false);
+ const [updateStatus,setUpdateStatus]=useState('');
+ const importBusy=useRef(false);
+ useEffect(()=>{void getAppSettings().then(s=>setAutomatic(s.automaticUpdates)).catch(()=>{});},[]);
+ const change=(value:boolean)=>void setAutomaticUpdates(value).then(()=>setAutomatic(value)).catch(()=>Alert.alert('TNDev','Unable to save update preference'));
+  const checkForUpdates = async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    setUpdateStatus('Verificando…');
+    const result = await checkForOTAUpdateNow();
+    setCheckingUpdate(false);
+    switch (result.status) {
+      case 'disabled':
+        setUpdateStatus('Disponível apenas no app instalado.');
+        break;
+      case 'window-inactive':
+        setUpdateStatus('Nenhuma janela temporária de atualização do CI está ativa.');
+        break;
+      case 'restart-required':
+        setUpdateStatus(
+          `Servidor pronto até ${new Date(result.expiresAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Feche o app completamente e abra novamente.`
+        );
+        break;
+      case 'up-to-date':
+        setUpdateStatus('Você já está na versão mais recente.');
+        break;
+      case 'downloaded':
+        setUpdateStatus(
+          result.rollback
+            ? 'Correção de versão pronta para o próximo início.'
+            : 'Atualização pronta para o próximo início.'
+        );
+        break;
+      case 'download-failed':
+        setUpdateStatus('Atualização encontrada, mas não foi possível baixá-la.');
+        break;
+      case 'deferred':
+        setUpdateStatus('A consulta foi adiada até o app voltar ao primeiro plano.');
+        break;
+      case 'not-applicable':
+        setUpdateStatus(`Esta atualização não se aplica a esta versão (${result.reason}).`);
+        break;
+      case 'error':
+        setUpdateStatus(
+          `Falha na etapa ${result.stage}${result.code ? ` (${result.code})` : ''}. Consulte os logs. `
+        );
+        break;
+    }
+  };
+ async function importPointer(){
+  if(checkingUpdate||importBusy.current)return;
+  importBusy.current=true;
+  try{
+   const value=await Clipboard.getStringAsync();
+   const result=await registerTemporaryOTAPointer(value);
+   if(result.status==='restart-required')setUpdateStatus('Servidor pronto até '+new Date(result.expiresAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Feche o app completamente e abra novamente.');
+   else await checkForUpdates();
+  }catch(e){setUpdateStatus(e instanceof Error?e.message:'Unable to import the private release pointer');}
+  finally{importBusy.current=false;}
+ }
+ return <Section label="ATUALIZAÇÕES">
+ <SettingsRow icon="refresh" iconColor={TINT.blue} title="Avisos de atualizacao do CI" subtitle="Detecta a janela temporária publicada pelo CI e avisa quando for preciso reabrir o app." trailing={<Toggle value={automaticUpdates} label="Avisos de atualizacao do CI" onValueChange={change}/>}/>
+ <Divider/>
+ <SettingsRow icon="refresh" iconColor={TINT.blue} title="Buscar atualização agora" disabled={checkingUpdate} trailing={checkingUpdate?<AppText variant="secondary">Aguarde</AppText>:<Chevron/>} onPress={()=>void checkForUpdates()}/>
+ <Divider/>
+ <SettingsRow icon="clipboard" iconColor={TINT.blue} title="Importar atualização privada" subtitle="Cole o ponteiro da release do GitHub" trailing={<Chevron/>} disabled={checkingUpdate} onPress={()=>void importPointer()}/>
+ {!!updateStatus&&<View style={styles.status}><AppText variant="secondary">{updateStatus}</AppText></View>}
+ </Section>;
 }
+const styles=StyleSheet.create({status:{paddingHorizontal:16,paddingVertical:12}});

@@ -4,6 +4,7 @@ import {File,Directory,Paths} from 'expo-file-system';
 import {randomUUID} from 'expo-crypto';
 import type {Attachment} from '@/domains/notes';
 export function resolveMediaUri(uri:string){return uri.startsWith('attachments/')?new File(Paths.document,uri).uri:uri;}
+export async function discardRecordedMedia(uri:string){try{const file=new File(uri);if(file.exists&&uri.startsWith(Paths.cache.uri))file.delete();}catch{/* The OS owns the recording cache. */}}
 export async function persistMedia(uri:string,kind:Attachment['kind'],duration?:number):Promise<Attachment>{const id=randomUUID();const dir=new Directory(Paths.document,'attachments');dir.create({idempotent:true,intermediates:true});const source=new File(uri);const extension=source.extension||({image:'.jpg',video:'.mp4',audio:'.m4a'}[kind]);const dest=new File(dir,id+extension);source.copy(dest);return {id,kind,uri:'attachments/'+id+extension,duration};}
 export async function pickMedia(camera=false,kind:'image'|'video'|'both'='both'):Promise<Attachment[]>{
  if(camera){const p=await Picker.requestCameraPermissionsAsync();if(!p.granted)throw Error('Camera permission denied');}

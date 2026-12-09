@@ -42,6 +42,7 @@ interface SheetFrameProps {
   size?: "sheet" | "full";
   /** The Settings tab uses the same full page without presenting another modal. */
   embedded?: boolean;
+  allowSwipeDismissal?: boolean;
 }
 
 export function SheetFrame({
@@ -61,6 +62,7 @@ export function SheetFrame({
   contentBottomInset = 0,
   size = "sheet",
   embedded = false,
+  allowSwipeDismissal = false,
 }: SheetFrameProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -195,6 +197,7 @@ export function SheetFrame({
         visible={visible}
         animationType="slide"
         presentationStyle="pageSheet"
+        allowSwipeDismissal={allowSwipeDismissal}
         onRequestClose={onClose}
         onDismiss={onDismiss}
       >

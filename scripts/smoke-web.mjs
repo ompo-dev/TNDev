@@ -88,6 +88,8 @@ try{
  await wait("document.body.innerText.includes('TNDev synthetic smoke note')");
  await click('Open note');
  await wait("document.body.innerText.includes('Saved item')");
+ await wait("!!document.querySelector('[aria-label=\"Feed\"][role=\"tab\"]') && !!document.querySelector('[aria-label=\"Folders\"][role=\"tab\"]')");
+ assert.equal(await evalJS("!!document.querySelector('[aria-label=\"Settings\"][role=\"tab\"]')"),false);
  await sleep(700);
  await shot('editor-dark');
  await click('More actions');
@@ -144,6 +146,7 @@ try{
  await sleep(300);
  await shot('folder-menu-dark');
  await click('Dismiss menu');
+ await click('Feed');
  await click('Settings');
  await wait("document.body.innerText.includes('Appearance')");
  await sleep(500);
@@ -158,7 +161,7 @@ try{
  await sleep(500);
  await shot('settings-privacy-dark');
  await click('Close');
- await wait("document.body.innerText.includes('Software update')");
+ await wait("document.body.innerText.includes('Buscar atualização agora')");
  await sleep(500);
  await shot('settings-updates-dark');
  assert.deepEqual(errors,[]);

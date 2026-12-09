@@ -3,6 +3,7 @@ import * as Documents from 'expo-document-picker';
 import {randomUUID} from 'expo-crypto';
 import type {Attachment} from '@/domains/notes';
 export const resolveMediaUri=(uri:string)=>uri;
+export async function discardRecordedMedia(_uri:string){}
 export async function persistMedia(uri:string,kind:Attachment['kind'],duration?:number):Promise<Attachment>{const blob=await (await fetch(uri)).blob();if(blob.size>2_000_000)throw Error('Web attachment limit is 2 MB in this version');const data=await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onerror=()=>reject(r.error);r.onload=()=>resolve(String(r.result));r.readAsDataURL(blob);});return {id:randomUUID(),kind,uri:data,duration};}
 export async function pickMedia(camera=false,kind:'image'|'video'|'both'='both'):Promise<Attachment[]>{
  const options:Picker.ImagePickerOptions={mediaTypes:kind==='both'?['images','videos']:kind==='image'?['images']:['videos'],allowsMultipleSelection:!camera,base64:false};
