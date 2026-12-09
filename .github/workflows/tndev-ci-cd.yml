@@ -87,7 +87,8 @@ jobs:
 
   preparar-ota:
     name: Preparar bundle OTA
-    if: vars.TNDEV_OTA_ENABLED == 'true' && (github.event_name == 'push' || inputs.publish_ota)
+    # Export independently of native builds and signing provisioning.
+    if: github.event_name == 'push' || inputs.publish_ota
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -135,6 +136,12 @@ jobs:
           echo "### Bundle OTA preparado" >> "$GITHUB_STEP_SUMMARY"
           echo "Exportacao iOS/Android: ${EXPORT_SECONDS}s. Preparacao executada em paralelo as validacoes; ainda nao publicada." >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Informar status da assinatura OTA
+        if: vars.TNDEV_OTA_ENABLED != 'true'
+        run: |
+          echo "::notice::Bundle preparado; publicacao OTA desabilitada ate provisionar assinatura."
+          echo "Publicacao desabilitada por configuracao de assinatura, nao pelo IPA ou APK." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Enviar bundle preparado deste run
         uses: actions/upload-artifact@v4
         with:
@@ -145,6 +152,7 @@ jobs:
           retention-days: 1
 
   publicar-ota:
+    # Never add gerar-ipa or gerar-apk here: OTA must not wait for binaries.
     concurrency:
       group: tndev-ota-${{ github.ref }}
       cancel-in-progress: true
