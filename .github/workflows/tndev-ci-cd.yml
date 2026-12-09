@@ -185,6 +185,11 @@ jobs:
         with:
           node-version: 24
 
+      - name: Validar PEM e certificado OTA
+        env:
+          OTA_SIGNING_KEY: ${{ secrets.TNDEV_OTA_SIGNING_KEY }}
+        run: node scripts/ota-signing-key.mjs
+
       - name: Baixar bundle preparado deste run
         uses: actions/download-artifact@v4
         with:

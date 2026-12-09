@@ -1,4 +1,5 @@
-import { createHash, sign, createPrivateKey } from 'node:crypto';
+import { createHash, sign } from 'node:crypto';
+import { readSigningKey } from './ota-signing-key.mjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -61,7 +62,7 @@ export async function createExpoUpdateServer({
 }) {
   const exportDirectory = path.resolve(directory);
   const signingKey = suppliedSigningKey ?? (process.env.TNDEV_OTA_SIGNING_KEY_FILE
-    ? createPrivateKey(await readFile(process.env.TNDEV_OTA_SIGNING_KEY_FILE))
+    ? await readSigningKey(process.env.TNDEV_OTA_SIGNING_KEY_FILE)
     : null);
   const metadataBuffer = await readFile(path.join(exportDirectory, 'metadata.json'));
   const metadata = JSON.parse(metadataBuffer.toString('utf8'));
