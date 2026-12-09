@@ -19,7 +19,9 @@ Stable TNDev-unsigned.ipa is integrity checked, uploaded uncompressed (IPA is al
 
 The default remains macos-26, the same label used by GymNotes and Openfy. If GitHub repeatedly assigns a machine that never comes online, manually dispatch an iOS-only build on the standard macos-26-intel image. Both images provide Xcode 26.6; explicitly compile for arm64 iPhone devices regardless of host architecture. Concurrency is isolated by runner label so a stuck ARM allocation cannot block the Intel recovery job. Do not repeatedly launch duplicate recovery jobs. If both pools fail before checkout, this is a hosted-runner availability problem; changing application code cannot repair the host. This alternative has not yet been validated by a completed build.
 
-    gh workflow run tndev-ci-cd.yml --ref main -f build_ios=true -f build_android=false -f publish_ota=false -f ios_runner=macos-26-intel
+    gh workflow run tndev-ci-cd.yml --ref main -f ios_runner=macos-26-intel
+
+Superseding policy: all six jobs are mandatory on every triggered push and manual dispatch, including runner recovery. No single-platform or OTA-only dispatch inputs remain. OTA and APK are not optional.
 
 ## Compiler-cache optimization (2026-12-09)
 

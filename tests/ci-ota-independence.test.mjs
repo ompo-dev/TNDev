@@ -6,14 +6,21 @@ const workflow=parse(readFileSync(new URL('../.github/workflows/tndev-ci-cd.yml'
 test('OTA preparation and publication never depend on native binaries',()=>{
  const jobs=workflow.jobs;
  assert.equal(jobs['preparar-ota'].needs,undefined);
- assert.ok(!jobs['preparar-ota'].if.includes('TNDEV_OTA_ENABLED'));
+ assert.equal(jobs['preparar-ota'].if,undefined);
  assert.deepEqual([...jobs['publicar-ota'].needs].sort(),['preparar-ota','testar','validar']);
- assert.equal(jobs['publicar-ota'].if,"github.event_name == 'push' || inputs.publish_ota");
+ assert.equal(jobs['publicar-ota'].if,undefined);
  assert.ok(jobs['publicar-ota'].steps.some(s=>s.name==='Verificar configuracao de assinatura OTA'));
  assert.ok(jobs['publicar-ota'].steps.some(s=>s.run?.includes('Missing public OTA certificate')));
- for(const name of ['publish_ota','build_ios','build_android'])assert.equal(workflow.on.workflow_dispatch.inputs[name].default,true);
+ for(const name of ['publish_ota','build_ios','build_android'])assert.ok(!(name in workflow.on.workflow_dispatch.inputs));
  assert.equal(jobs['gerar-ipa'].needs,undefined);
  assert.ok(jobs['publicar-ota'].steps.some(s=>s.run?.includes('verify-public-ota.mjs')));
+});
+test('every push and manual dispatch must schedule every delivery path; no optional skip switches',()=>{
+ assert.deepEqual(Object.keys(workflow.on.workflow_dispatch.inputs).sort(),['ios_cold_build','ios_runner']);
+ for(const name of ['validar','testar','preparar-ota','publicar-ota','gerar-ipa','gerar-apk']){
+  assert.ok(workflow.jobs[name],name);
+  assert.equal(workflow.jobs[name].if,undefined,name+' must not be conditionally disabled');
+ }
 });
 test('Cloudflare follows the proven Openfy four-attempt cooldown loop without other tunnel providers',()=>{
  const run=workflow.jobs['publicar-ota'].steps.find(s=>s.name==='Abrir janela OTA por 10 minutos').run;
