@@ -30,6 +30,10 @@ Real TNDev v0.4.0 web captures from Edge at 430 × 932, using synthetic notes, f
 | --- | --- | --- |
 | ![Feed](docs/screenshots/feed-dark.png) | ![Editor](docs/screenshots/editor-dark.png) | ![Folders](docs/screenshots/folders-dark.png) |
 
+Feed layout regression: the composer stays above the tabs at both 430 × 932 and a reduced 430 × 580 web viewport with the input focused. The reduced viewport is a keyboard-space approximation, not a native keyboard capture.
+
+<img src="docs/screenshots/feed-compact-dark.png" width="220" alt="Compact feed with composer above tabs"/>
+
 | Multimedia editor | Search | Settings |
 | --- | --- | --- |
 | ![Multimedia editor](docs/screenshots/media-editor-dark.png) | ![Search](docs/screenshots/search-dark.png) | ![Settings](docs/screenshots/settings-dark.png) |
