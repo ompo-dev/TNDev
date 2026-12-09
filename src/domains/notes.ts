@@ -2,7 +2,7 @@ import { z } from 'zod';
 export const attachmentSchema = z.object({id:z.string(),kind:z.enum(['image','video','audio']),uri:z.string(),duration:z.number().optional()});
 export const scramblePointSchema=z.object({x:z.number().min(0).max(1),y:z.number().min(0).max(1),angle:z.number().min(-180).max(180)});
 export type ScramblePoint=z.infer<typeof scramblePointSchema>;
-export const noteSchema = z.object({id:z.string(),text:z.string(),folderId:z.string().nullable(),createdAt:z.number(),updatedAt:z.number(),pinned:z.boolean(),bookmarked:z.boolean(),fontSize:z.number().min(14).max(40),attachments:z.array(attachmentSchema),reminderAt:z.number().nullable(),sealed:z.string().nullable(),scramble:z.array(scramblePointSchema).length(240).optional()});
+export const noteSchema = z.object({id:z.string(),text:z.string(),folderId:z.string().nullable(),createdAt:z.number(),updatedAt:z.number(),pinned:z.boolean(),bookmarked:z.boolean(),fontSize:z.number().min(14).max(40),attachments:z.array(attachmentSchema),reminderAt:z.number().nullable(),sealed:z.string().nullable(),scramble:z.array(scramblePointSchema).max(240).optional()});
 export const folderSchema=z.object({id:z.string(),name:z.string().min(1),parentId:z.string().nullable(),bookmarked:z.boolean(),vault:z.boolean().default(false)});
 export type Note=z.infer<typeof noteSchema>;
 export type Folder=z.infer<typeof folderSchema>;

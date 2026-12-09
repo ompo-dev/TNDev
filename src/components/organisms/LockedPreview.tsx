@@ -15,7 +15,7 @@ export function LockedPreview({id,layout,busy,onReveal,revealText,onArranged,fon
   const revealing=revealText!==null;
   const marks=useMemo(()=>{
     const next=randomFor(id);
-    // A fixed amount of unrelated decorative text is used before authentication.
+    // Unrelated decorative glyphs preserve the user-created geometry without exposing the secret.
     // Only authenticated plaintext participates in the restoration animation.
     const chars=revealText===null?Array.from({length:layout?.length??100},()=> 'abcdefghijklmnpqrstuvwxyz.,!? '[Math.floor(next()*29)]||'·'):Array.from(revealText).slice(0,240);
     const perLine=Math.max(10,Math.floor(bounds.width/(fontSize*.62)));

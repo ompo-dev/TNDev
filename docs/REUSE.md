@@ -1,4 +1,5 @@
 # Reuse manifest
+v0.4: copied GymNotes SettingsRow.tsx, settings/primitives.tsx and settings/styles.ts via Zero-Write; source hashes verified, generatedChars=0. Native overflow uses the previously copied NativeMenuButton and SwiftUI bridge. SDK-compatible Expo Clipboard follows both source apps. TNDev-specific menus and settings content are adapters.
 v0.3: GymNotes Icon Composer icon.json copied verbatim and Openfy AppUpdateScreen copied through Zero-Write. New TNDev vector symbol and raster generator; theme and platform adapters preserve original projects.
 v0.2: Openfy CI/CD, temporary OTA server, health checker, pointer writer, public verification, Tunnelmole adapter, three test files and OTA client/startup hooks copied via Zero-Write with source SHA-256. Adapted app IDs, private pointer import, signing, and removed music-specific steps. No credentials copied.
 Original projects remain unchanged. Copy whole files or exact code ranges with local Zero-Write Engineering, record source commit/hash, inspect imports and add the minimum necessary platform/domain adapters. Never copy unrelated business logic or environment credentials.

@@ -80,6 +80,11 @@ try{
  await wait("document.body.innerText.includes('Saved item')");
  await sleep(700);
  await shot('editor-dark');
+ await click('More actions');
+ await wait("document.body.innerText.includes('Add title')");
+ await sleep(300);
+ await shot('note-menu-dark');
+ await click('Dismiss menu');
  if(process.env.TNDEV_MEDIA_SMOKE==='1'){
    const fixtureDir=await mkdtemp(path.join(os.tmpdir(),'tndev-media-'));
    try{
@@ -123,10 +128,31 @@ try{
  await evalJS('document.activeElement?.blur()');
  await sleep(500);
  await shot('folders-dark');
+ await click('Open folder Project ideas');
+ await click('Folder actions');
+ await wait("document.body.innerText.includes('Search in folder')");
+ await sleep(300);
+ await shot('folder-menu-dark');
+ await click('Dismiss menu');
  await click('Settings');
  await wait("document.body.innerText.includes('Appearance')");
  await sleep(500);
  await shot('settings-dark');
+ await click('Appearance');
+ await wait("document.body.innerText.includes('Theme')");
+ await sleep(500);
+ await shot('settings-appearance-dark');
+ await click('Close');
+ await click('Privacy & security');
+ await wait("document.body.innerText.includes('AES-GCM encryption')");
+ await sleep(500);
+ await shot('settings-privacy-dark');
+ await click('Close');
+ await click('Updates');
+ await wait("document.body.innerText.includes('Software update')");
+ await sleep(500);
+ await shot('settings-updates-dark');
+ await click('Close');
  assert.deepEqual(errors,[]);
  console.log('PASS: web boot, create note, persistence after reload, editor open/close, search, create folder, settings. No uncaught JS exceptions.');
  console.log('Screenshots: '+output);

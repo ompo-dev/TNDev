@@ -1,7 +1,7 @@
 export type Particle={x:number;y:number;vx:number;vy:number;angle:number;spin:number};
-export function captureScramble(particles:Particle[],width:number,height:number,random=Math.random){
+export function captureScramble(particles:Particle[],width:number,height:number){
  const clamp=(v:number)=>Math.max(0,Math.min(1,v));
- return Array.from({length:240},(_,i)=>{const p=particles[i];return p?{x:clamp(p.x/Math.max(1,width)),y:clamp(p.y/Math.max(1,height)),angle:((p.angle%360+540)%360)-180}:{x:random(),y:random(),angle:random()*360-180};});
+ return particles.slice(0,240).map(p=>({x:clamp(p.x/Math.max(1,width)),y:clamp(p.y/Math.max(1,height)),angle:((p.angle%360+540)%360)-180}));
 }
 export function pushLetters(particles:Particle[],x:number,y:number,dx:number,dy:number,radius=84){
   return particles.map(p=>{
