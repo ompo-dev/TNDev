@@ -22,6 +22,7 @@ type TemporaryOTAPointer = {
 
 export type TemporaryOTAResult =
   | { status: 'inactive' }
+  | { status: 'pointer-inaccessible' }
   | { status: 'already-installed'; runId: number; expiresAt: string }
   | { status: 'ready'; runId: number; expiresAt: string }
   | { status: 'restart-required'; runId: number; expiresAt: string }
@@ -113,7 +114,7 @@ export async function prepareTemporaryOTAUpdate(
   const pointerUrl = options.pointerUrl ?? TEMPORARY_OTA_POINTER_URL;
   const startedAt = now();
   let pointer: TemporaryOTAPointer | null;
-  if (options.pendingOnly || !options.pointerUrl) {
+  if (options.pendingOnly) {
     pointer = await getPendingTemporaryOTAUpdate();
   } else {
     const controller = new AbortController();
@@ -123,13 +124,18 @@ export async function prepareTemporaryOTAUpdate(
         headers: { 'cache-control': 'no-cache' },
         signal: controller.signal,
       });
-      if (response.status === 404 || response.status === 410) {
+      if (response.status === 404 || response.status === 401 || response.status === 403) {
+        // Private GitHub releases return 404 to anonymous clients. Preserve
+        // imported pointers, but do not report an inaccessible release as inactive.
+        pointer = await getPendingTemporaryOTAUpdate();
+        if (!pointer || Date.parse(pointer.expiresAt) <= now()) return { status: 'pointer-inaccessible' };
+      } else if (response.status === 410) {
         return { status: 'inactive' };
-      }
-      if (!response.ok) {
+      } else if (!response.ok) {
         throw new Error(`OTA pointer request failed with HTTP ${response.status}.`);
+      } else {
+        pointer = parsePointer(await response.json());
       }
-      pointer = parsePointer(await response.json());
     } finally {
       clearTimeout(timeout);
     }

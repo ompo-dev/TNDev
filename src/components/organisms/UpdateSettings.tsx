@@ -28,6 +28,9 @@ export function UpdateSettings(){
       case 'window-inactive':
         setUpdateStatus('Nenhuma janela temporária de atualização do CI está ativa.');
         break;
+      case 'pointer-inaccessible':
+        setUpdateStatus('A release do GitHub não está acessível sem autenticação. Importe o ponteiro da release privada.');
+        break;
       case 'restart-required':
         setUpdateStatus(
           `Servidor pronto até ${new Date(result.expiresAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Feche o app completamente e abra novamente.`

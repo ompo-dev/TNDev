@@ -27,6 +27,7 @@ const canUseUpdates = () =>
 export type OTAUpdateCheckResult =
   | { status: 'disabled' }
   | { status: 'window-inactive' }
+  | { status: 'pointer-inaccessible' }
   | { status: 'restart-required'; expiresAt: string }
   | { status: 'up-to-date' }
   | { status: 'downloaded'; rollback?: boolean }
@@ -76,6 +77,9 @@ export const checkForOTAUpdateNow = async (
     const temporaryUpdate = await prepareTemporaryOTAUpdate(source, options);
     if (temporaryUpdate.status === 'inactive') {
       return { status: 'window-inactive' };
+    }
+    if (temporaryUpdate.status === 'pointer-inaccessible') {
+      return { status: 'pointer-inaccessible' };
     }
     if (temporaryUpdate.status === 'already-installed') {
       return { status: 'up-to-date' };

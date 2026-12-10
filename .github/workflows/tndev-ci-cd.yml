@@ -103,9 +103,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ steps.metro-cache.outputs.directory }}
-          key: ${{ runner.os }}-${{ runner.arch }}-ota-metro-v1-${{ hashFiles('package-lock.json', 'app.json', 'babel.config.*', 'metro.config.*', 'patches/**') }}-${{ github.sha }}
+          key: ${{ runner.os }}-${{ runner.arch }}-ota-metro-v1-${{ hashFiles('package-lock.json', 'app.json', 'app.config.js', 'babel.config.*', 'metro.config.*', 'patches/**') }}-${{ github.sha }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-ota-metro-v1-${{ hashFiles('package-lock.json', 'app.json', 'babel.config.*', 'metro.config.*', 'patches/**') }}-
+            ${{ runner.os }}-${{ runner.arch }}-ota-metro-v1-${{ hashFiles('package-lock.json', 'app.json', 'app.config.js', 'babel.config.*', 'metro.config.*', 'patches/**') }}-
 
       - name: Exportar somente os bundles nativos para OTA
         shell: bash
