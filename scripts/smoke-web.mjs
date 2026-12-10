@@ -100,8 +100,14 @@ try{
  await wait("document.querySelectorAll('[aria-label=\"Task text\"]').length===2 && document.activeElement===document.querySelectorAll('[aria-label=\"Task text\"]')[1]");
  await page.send('Input.insertText',{text:'Second task'});
  await wait("document.querySelectorAll('[aria-label=\"Task text\"]')[1].value==='Second task'");
- await click('First task');
- await wait("document.querySelector('[aria-label=\"First task\"]').getAttribute('aria-checked')==='true'");
+ const checkRect=await evalJS("(()=>{const el=document.querySelector('[role=checkbox][aria-label=\"First task\"]');if(!el)return null;el.scrollIntoView({block:'center'});const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+ assert.ok(checkRect,'First task checkbox exists after Enter');
+ await evalJS('document.activeElement?.blur()');
+ await sleep(300);
+ await page.send('Input.dispatchMouseEvent',{type:'mousePressed',...checkRect,button:'left',clickCount:1});
+ await page.send('Input.dispatchMouseEvent',{type:'mouseReleased',...checkRect,button:'left',clickCount:1});
+ await sleep(250);
+ await wait("document.querySelector('[role=checkbox][aria-label=\"First task\"]').getAttribute('aria-checked')==='true'");
  await evalJS('document.activeElement?.blur()');
  await shot('checklist-dark');
  console.log('PASS: inline checklist Enter creates and focuses the next item; checkbox state updates.');
