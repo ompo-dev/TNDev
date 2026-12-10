@@ -95,11 +95,11 @@ export async function openNoteContent(session:Session,sealed:string,noteId:strin
 }
 // Write intent BEFORE committing the protected note. Originals remain until the
 // note transaction succeeds; a crash leaves a retryable cleanup record.
-export function journalVaultCleanup(noteId:string,sourceUris:string[]){
+export function journalVaultCleanup(noteId:string,sourceUris:string[],expectedSealed?:string){
  if(!sourceUris.length)return;
  if(sourceUris.some(uri=>!ownedPath.test(uri)))throw Error('Invalid protected attachment cleanup path');
  cleanup.create({idempotent:true,intermediates:true});
- const file=new File(cleanup,randomUUID()+'.json');file.create();file.write(JSON.stringify({noteId,sourceUris}));
+ const file=new File(cleanup,randomUUID()+'.json');file.create();file.write(JSON.stringify({noteId,sourceUris,expectedSealed}));
 }
 export async function finishVaultCleanup(notes:Note[]){
  let entries:(File|Directory)[];
@@ -108,9 +108,9 @@ export async function finishVaultCleanup(notes:Note[]){
  for(const entry of entries){
   if(!(entry instanceof File)||!entry.name.endsWith('.json'))continue;
   try{
-   const record=JSON.parse(await entry.text()) as {noteId:string;sourceUris:string[]};
+   const record=JSON.parse(await entry.text()) as {noteId:string;sourceUris:string[];expectedSealed?:string};
    if(!Array.isArray(record.sourceUris)||record.sourceUris.some(uri=>typeof uri!=='string'||!ownedPath.test(uri)))throw Error('Invalid cleanup journal');
-   if(!notes.some(n=>n.id===record.noteId&&n.sealed))continue;
+   if(!notes.some(n=>n.id===record.noteId&&n.sealed&&(!record.expectedSealed||n.sealed===record.expectedSealed)))continue;
    for(const uri of record.sourceUris){if(notes.some(n=>n.attachments.some(a=>a.uri===uri)))continue;safeDelete(new File(originals,uri.slice('attachments/'.length)));}
    safeDelete(entry);
   }catch{ok=false;}

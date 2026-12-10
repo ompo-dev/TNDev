@@ -131,29 +131,31 @@ try{
      await page.send('Page.setInterceptFileChooserDialog',{enabled:true});
      let chosen=null;page.on('Page.fileChooserOpened',e=>{chosen=e.backendNodeId;});
      const select=async(label,file)=>{chosen=null;const q='[aria-label="'+label+'"]';await wait('!!document.querySelector('+JSON.stringify(q)+')');const rect=await evalJS('(()=>{const e=document.querySelector('+JSON.stringify(q)+');e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');await page.send('Input.dispatchMouseEvent',{type:'mousePressed',...rect,button:'left',clickCount:1});await page.send('Input.dispatchMouseEvent',{type:'mouseReleased',...rect,button:'left',clickCount:1});for(let i=0;i<100&&!chosen;i++)await sleep(50);assert.ok(chosen,'file chooser opened: '+label);await page.send('DOM.setFileInputFiles',{files:[file],backendNodeId:chosen});};
-     await click('Attach photos or videos');await select('Choose photos',imagePath);await wait("document.querySelectorAll('[aria-label=\"Remove attachment\"]').length===1");
-     await select('Audio file',audioPath);await wait("document.querySelectorAll('[aria-label=\"Remove attachment\"]').length===2");
-     await click('Attach photos or videos');await select('Choose videos',videoPath);await wait("document.querySelectorAll('[aria-label=\"Remove attachment\"]').length===3");
-     await click('Attach photos or videos');await select('Choose documents',documentPath);await wait("document.querySelectorAll('[aria-label=\"Remove attachment\"]').length===4");
+     await click('Attach photos or videos');await select('Choose photos',imagePath);await wait("document.querySelectorAll('[data-testid^=\"attachment-block-\"]').length===1");
+     await select('Audio file',audioPath);await wait("document.querySelectorAll('[data-testid^=\"attachment-block-\"]').length===2");
+     await click('Attach photos or videos');await select('Choose videos',videoPath);await wait("document.querySelectorAll('[data-testid^=\"attachment-block-\"]').length===3");
+     await click('Attach photos or videos');await select('Choose documents',documentPath);await wait("document.querySelectorAll('[data-testid^=\"attachment-block-\"]').length===4");
      await wait("document.body.innerText.includes('example.txt')");
-     await click('Markdown and font size');await click('Insert block');await click('Link');
+     await click('Markdown and font size');await wait(`!!document.querySelector('[aria-label="Font size"]')`);await click('Markdown and font size');await click('More actions');await click('Text formatting');await click('Insert block');await click('Link');
      await evalJS("document.querySelector('[aria-label=\"Link title\"]').focus()");
      await page.send('Input.insertText',{text:'Example link'});
      await evalJS("document.querySelector('[aria-label=\"Link URL\"]').focus()");
      await page.send('Input.insertText',{text:'https://example.org/path'});
      await click('Insert link');await wait("!!document.querySelector('[aria-label=\"Open link\"]')");
+     assert.equal(await evalJS("document.querySelectorAll('[aria-label=\"Remove attachment\"]').length"),0,'Attachment buttons are hidden until a hold');
      await shot('media-editor-dark');
      await click('Close');await wait("JSON.parse(localStorage.getItem('tndev:v1')).notes[0].attachments.length===4");
      assert.equal(await evalJS("(JSON.parse(localStorage.getItem('tndev:v1')).notes[0].text.match(/tndev-attachment:/g)||[]).length"),4);
      await page.send('Page.reload');await wait("document.body.innerText.includes('TNDev synthetic smoke note')");
-     await click('Open note');await wait("document.querySelectorAll('[aria-label=\"Remove attachment\"]').length===4");
+     await click('Open note');await wait("document.querySelectorAll('[data-testid^=\"attachment-block-\"]').length===4");
      assert.deepEqual(await evalJS("JSON.parse(localStorage.getItem('tndev:v1')).notes[0].attachments.map(a=>a.kind).sort()"),['audio','document','image','video']);
      await wait("!!document.querySelector('[aria-label=\"Open link\"]')");
      console.log('PASS: photo, audio, video, document and link blocks imported, persisted and restored');
    }finally{await rm(fixtureDir,{recursive:true,force:true}).catch(()=>{});}
  }
- await click('Close');
+ await click('Feed');
  await wait("!document.body.innerText.includes('Saved item')");
+ console.log('PASS: pressing the active Feed tab saves and closes the embedded note');
  await click('Search');
  await wait("!!document.querySelector('[aria-label=\"Search notes\"]')");
  await evalJS("document.querySelector('[aria-label=\"Search notes\"]').focus()");

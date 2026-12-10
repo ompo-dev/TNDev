@@ -44,6 +44,32 @@ export function displayOffset(block:EditorBlock,rawOffset:number){
  for(const r of block.runs){if(pos<=r.end)return r.displayStart+Math.max(0,Math.min(r.text.length,pos-r.contentStart));}
  return block.display.length;
 }
+// The lock animation operates on rendered text, never on Markdown syntax or
+// private attachment IDs. Fenced code delimiters are not visible characters.
+export function scrambleDisplay(source:string){
+ const visible=new Set(parseMarkdownLines(source).map(l=>l.index));
+ return projectBlocks(source).filter(b=>visible.has(b.index)&&b.kind!=='attachment').map(b=>{
+  if(b.kind==='rule')return '────────';
+  const marker=b.kind==='task'?(b.checked?'✓ ':'○ '):b.kind==='bullet'?'• ':b.kind==='ordered'?(b.marker??'1.')+' ':b.kind==='quote'?'│ ':'';
+  return marker+b.display;
+ }).join('\n');
+}
+export type ScrambleGlyph={letter:string;weight?:'700';italic?:boolean;strike?:boolean;size:number;accent?:boolean};
+export function scrambleGlyphs(source:string,fontSize:number):ScrambleGlyph[]{
+ const visible=new Set(parseMarkdownLines(source).map(l=>l.index));
+ const blocks=projectBlocks(source).filter(b=>visible.has(b.index)&&b.kind!=='attachment');
+ const glyphs:ScrambleGlyph[]=[];
+ const split=(value:string)=>typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(value),v=>v.segment):Array.from(value);
+ for(const [i,b] of blocks.entries()){
+  if(i)glyphs.push({letter:'\n',size:fontSize});
+  const size=b.kind==='heading'?fontSize+Math.max(1,5-(b.level??1))*2:fontSize;
+  const marker=b.kind==='task'?(b.checked?'✓ ':'○ '):b.kind==='bullet'?'• ':b.kind==='ordered'?(b.marker??'1.')+' ':b.kind==='quote'?'│ ':'';
+  for(const letter of split(marker))glyphs.push({letter,size,accent:b.kind==='task'});
+  const runs=b.kind==='rule'?[{text:'────────',kind:'plain'}]:b.runs.length?b.runs:[{text:b.display,kind:b.kind==='link'?'link':'plain'}];
+  for(const run of runs)for(const letter of split(run.text))glyphs.push({letter,size,weight:b.kind==='heading'||run.kind==='bold'?'700':undefined,italic:run.kind==='italic',strike:run.kind==='strike'||Boolean(b.checked),accent:run.kind==='link'});
+ }
+ return glyphs;
+}
 function sourceOffset(block:EditorBlock,offset:number,side:'left'|'right'){
  const n=Math.max(0,Math.min(block.display.length,offset));
  for(const r of block.runs){if(n<r.displayEnd&&n>=r.displayStart)return block.prefix.length+(n===r.displayStart&&side==='left'?r.start:r.contentStart+n-r.displayStart);
