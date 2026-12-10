@@ -26,7 +26,7 @@ test('dock and OK share a centered row; attachment actions are gesture-gated',()
  assert.doesNotMatch(blocks,/label="Move attachment up"/);
  const lock=read('src/components/organisms/ScrambleGesture.tsx');
  assert.match(lock,/scrambleGlyphs\(block.raw,fontSize\)/);
- assert.match(lock,/swapPixels\(g,/);
+ assert.match(lock,/paintBlur\(mask,/);
  assert.doesNotMatch(lock,/<MediaDust/);
 });
 test('media uses decoded samples and colors rather than fabricated bars or gray dust during authenticated animation',()=>{
@@ -34,7 +34,7 @@ test('media uses decoded samples and colors rather than fabricated bars or gray 
  assert.match(media,/audioPeaks\(item,68\)/);
  assert.match(media,/peaks.map\(\(v,i\)/);
  assert.match(media,/onRemove\?'trash'/);
- assert.match(lock,/swapPixels\(g,/);
+ assert.match(lock,/paintBlur\(mask,/);
  assert.match(lock,/<NoiseAudio/);
  assert.match(reveal,/palette\[m.a.id\]/);
  assert.match(reveal,/if\(!revealing\)return/);
@@ -55,4 +55,4 @@ test('Openfy fades, scroll ruler and reminder share the corrected overlay struct
  assert.match(ruler,/width:7\+i\*\.75/);
  assert.match(read('src/components/molecules/ReminderPicker.tsx'),/display="compact"/);
 });
-test('single home uses a slot and has no obsolete tab press listener',()=>{assert.match(read('src/app/(tabs)/_layout.tsx'),/<Slot\/>/);assert.doesNotMatch(read('src/components/organisms/NoteEditor.tsx'),/addListener\('tabPress'/);});
+test('single home uses a headerless stack and has no obsolete tab press listener',()=>{assert.match(read('src/app/(tabs)/_layout.tsx'),/<Stack screenOptions/);assert.doesNotMatch(read('src/components/organisms/NoteEditor.tsx'),/addListener\('tabPress'/);});

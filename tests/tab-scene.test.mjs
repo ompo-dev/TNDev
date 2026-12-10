@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('single home route has no tab navigator; editor and folder screens retain safe areas',()=>{
- for(const p of ['src/app/(tabs)/_layout.tsx','src/app/(tabs)/_layout.ios.tsx']){const code=read(p);assert.match(code,/<Slot\/>/);assert.doesNotMatch(code,/NativeTabs|<Tabs/);}
+ for(const p of ['src/app/(tabs)/_layout.tsx','src/app/(tabs)/_layout.ios.tsx']){const code=read(p);assert.match(code,/<Stack screenOptions=\{\{headerShown:false/);assert.doesNotMatch(code,/NativeTabs|<Tabs/);}
  for(const p of ['src/app/(tabs)/folders.tsx','src/app/(tabs)/search.tsx'])assert.match(read(p),/<Redirect href="\/"\/>/);
  for(const p of ['src/components/atoms/TabScene.ios.tsx','src/components/atoms/TabScene.tsx'])assert.match(read(p),/edges=\{\['top','bottom','left','right'\]\}/);
  const feed=read('src/components/screens/FeedScreen.tsx');
