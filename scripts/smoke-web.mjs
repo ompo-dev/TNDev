@@ -121,7 +121,8 @@ try{
  if(process.env.TNDEV_MEDIA_SMOKE==='1'){
    const fixtureDir=await mkdtemp(path.join(os.tmpdir(),'tndev-media-'));
    try{
-     const imagePath=path.join(fixtureDir,'photo.png'),audioPath=path.join(fixtureDir,'voice.wav'),videoPath=path.join(fixtureDir,'clip.webm');
+     const imagePath=path.join(fixtureDir,'photo.png'),audioPath=path.join(fixtureDir,'voice.wav'),videoPath=path.join(fixtureDir,'clip.webm'),documentPath=path.join(fixtureDir,'example.txt');
+     await writeFile(documentPath,'TNDev synthetic document');
      const png=await evalJS("(()=>{const c=document.createElement('canvas');c.width=160;c.height=100;const x=c.getContext('2d');x.fillStyle='#008ff5';x.fillRect(0,0,160,100);x.fillStyle='#fff';x.fillRect(20,20,120,60);return c.toDataURL().split(',')[1]})()");
      await writeFile(imagePath,Buffer.from(png,'base64'));
      const wav=Buffer.alloc(44+16000);wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(16000,40);for(let i=0;i<8000;i++)wav.writeInt16LE(Math.round(Math.sin(i*2*Math.PI*440/8000)*1000),44+i*2);await writeFile(audioPath,wav);
@@ -133,12 +134,22 @@ try{
      await click('Attach photos or videos');await select('Choose photos',imagePath);await wait("document.querySelectorAll('[aria-label=\"Remove attachment\"]').length===1");
      await select('Audio file',audioPath);await wait("document.querySelectorAll('[aria-label=\"Remove attachment\"]').length===2");
      await click('Attach photos or videos');await select('Choose videos',videoPath);await wait("document.querySelectorAll('[aria-label=\"Remove attachment\"]').length===3");
+     await click('Attach photos or videos');await select('Choose documents',documentPath);await wait("document.querySelectorAll('[aria-label=\"Remove attachment\"]').length===4");
+     await wait("document.body.innerText.includes('example.txt')");
+     await click('Markdown and font size');await click('Insert block');await click('Link');
+     await evalJS("document.querySelector('[aria-label=\"Link title\"]').focus()");
+     await page.send('Input.insertText',{text:'Example link'});
+     await evalJS("document.querySelector('[aria-label=\"Link URL\"]').focus()");
+     await page.send('Input.insertText',{text:'https://example.org/path'});
+     await click('Insert link');await wait("!!document.querySelector('[aria-label=\"Open link\"]')");
      await shot('media-editor-dark');
-     await click('Close');await wait("JSON.parse(localStorage.getItem('tndev:v1')).notes[0].attachments.length===3");
+     await click('Close');await wait("JSON.parse(localStorage.getItem('tndev:v1')).notes[0].attachments.length===4");
+     assert.equal(await evalJS("(JSON.parse(localStorage.getItem('tndev:v1')).notes[0].text.match(/tndev-attachment:/g)||[]).length"),4);
      await page.send('Page.reload');await wait("document.body.innerText.includes('TNDev synthetic smoke note')");
-     await click('Open note');await wait("document.querySelectorAll('[aria-label=\"Remove attachment\"]').length===3");
-     assert.deepEqual(await evalJS("JSON.parse(localStorage.getItem('tndev:v1')).notes[0].attachments.map(a=>a.kind).sort()"),['audio','image','video']);
-     console.log('PASS: photo, audio and video imported through OS file chooser, persisted and restored');
+     await click('Open note');await wait("document.querySelectorAll('[aria-label=\"Remove attachment\"]').length===4");
+     assert.deepEqual(await evalJS("JSON.parse(localStorage.getItem('tndev:v1')).notes[0].attachments.map(a=>a.kind).sort()"),['audio','document','image','video']);
+     await wait("!!document.querySelector('[aria-label=\"Open link\"]')");
+     console.log('PASS: photo, audio, video, document and link blocks imported, persisted and restored');
    }finally{await rm(fixtureDir,{recursive:true,force:true}).catch(()=>{});}
  }
  await click('Close');

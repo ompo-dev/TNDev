@@ -1,13 +1,18 @@
 import {parseMarkdownLines,type MarkdownLine,type InlinePart} from './markdown.ts';
+import {parseAttachmentLine,parseLinkLine} from './editorMedia.ts';
 
 type Run=InlinePart&{start:number;end:number;contentStart:number;contentEnd:number;displayStart:number;displayEnd:number};
-export type EditorBlock={index:number;raw:string;prefix:string;kind:MarkdownLine['kind'];level?:number;checked?:boolean;marker?:string;content:string;display:string;runs:Run[]};
+export type EditorBlock={index:number;raw:string;prefix:string;kind:MarkdownLine['kind']|'attachment'|'link';level?:number;checked?:boolean;marker?:string;content:string;display:string;runs:Run[];attachmentId?:string;url?:string};
 const inlinePattern=/(\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\x60[^\x60\n]+\x60|\[[^\]\n]+\]\([^\n)]+\)|\*[^*\n]+\*|_[^_\n]+_)/g;
 export function projectBlocks(source:string):EditorBlock[]{
  const parsed=new Map(parseMarkdownLines(source).map(x=>[x.index,x]));
  return source.split('\n').map((raw,index)=>{
   const line=parsed.get(index);
-  let kind=line?.kind??'code',prefix='',level=line?.level,checked=line?.checked,marker=line?.marker;
+  const attachment=line&&line.kind!=='code'?parseAttachmentLine(raw):null;
+  const link=line&&line.kind!=='code'?parseLinkLine(raw):null;
+  if(attachment)return {index,raw,prefix:'',kind:'attachment',content:attachment.label,display:attachment.label,runs:[],attachmentId:attachment.id};
+  if(link)return {index,raw,prefix:'',kind:'link',content:link.label,display:link.label,runs:[],url:link.url};
+  let kind:EditorBlock['kind']=line?.kind??'code',prefix='',level=line?.level,checked=line?.checked,marker=line?.marker;
   const task=/^(\s*[-*+]\s+\[[ xX]\](?:[ \t]+|$))/.exec(raw);
   const heading=/^(#{1,6})[ \t]+/.exec(raw);
   const list=/^(\s*[-*+][ \t]+|\s*\d+[.)][ \t]+)/.exec(raw);
@@ -47,6 +52,7 @@ function sourceOffset(block:EditorBlock,offset:number,side:'left'|'right'){
 }
 export function editBlockDisplay(source:string,index:number,nextDisplay:string){
  const lines=source.split('\n'),block=projectBlocks(source)[index];if(!block)return {source,index,caret:0};
+ if(block.kind==='attachment'||block.kind==='link')return {source,index,caret:0};
  const prev=block.display;
  let start=0;while(start<prev.length&&start<nextDisplay.length&&prev[start]===nextDisplay[start])start++;
  let end=prev.length,tail=nextDisplay.length;while(end>start&&tail>start&&prev[end-1]===nextDisplay[tail-1]){end--;tail--;}
@@ -66,6 +72,7 @@ export function editBlockDisplay(source:string,index:number,nextDisplay:string){
 }
 export function splitEditorBlock(source:string,index:number,start:number,end=start){
  const lines=source.split('\n'),block=projectBlocks(source)[index];if(!block)return {source,index,caret:0};
+ if(block.kind==='attachment'||block.kind==='link'||block.kind==='rule'){lines.splice(index+1,0,'');return {source:lines.join('\n'),index:index+1,caret:0};}
  if(!block.display.trim()&&block.prefix){lines[index]='';return {source:lines.join('\n'),index,caret:0};}
  const a=sourceOffset(block,start,'left'),b=sourceOffset(block,end,'left');
  const prefix=block.kind==='task'?block.prefix.replace(/\[[ xX]\]/,'[ ]').trimEnd()+' ':block.kind==='ordered'?block.prefix.replace(/\d+/,v=>String(Number(v)+1)):block.kind==='bullet'||block.kind==='quote'?block.prefix:'';
@@ -80,10 +87,12 @@ export function mergeEditorBlock(source:string,index:number){
  const lines=source.split('\n'),blocks=projectBlocks(source),b=blocks[index];if(!b)return {source,index,caret:0};
  if(b.prefix){lines[index]=b.content;return {source:lines.join('\n'),index,caret:0};}
  if(index===0)return {source,index,caret:0};
- const prev=blocks[index-1];lines.splice(index-1,2,prev.raw+b.raw);return {source:lines.join('\n'),index:index-1,caret:prev.display.length};
+ const prev=blocks[index-1];if(prev.kind==='attachment'||prev.kind==='link'||prev.kind==='rule')return {source,index,caret:0};
+ lines.splice(index-1,2,prev.raw+b.raw);return {source:lines.join('\n'),index:index-1,caret:prev.display.length};
 }
 export function formatEditorSelection(source:string,index:number,start:number,end:number,mark:'bold'|'italic'|'heading'|'task'){
  const lines=source.split('\n'),block=projectBlocks(source)[index];if(!block)return {source,index,caret:0};
+ if(block.kind==='attachment'||block.kind==='link')return {source,index,caret:0};
  if(mark==='heading'||mark==='task'){
   const prefix=mark==='heading'?'# ':'- [ ] ';lines[index]=prefix+block.content;
   return {source:lines.join('\n'),index,caret:Math.min(end,block.display.length)};

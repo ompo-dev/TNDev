@@ -3,9 +3,10 @@ import * as Documents from 'expo-document-picker';
 import {File,Directory,Paths} from 'expo-file-system';
 import {randomUUID} from 'expo-crypto';
 import type {Attachment} from '@/domains/notes';
+import {Platform,Share} from 'react-native';
 export function resolveMediaUri(uri:string){return uri.startsWith('attachments/')?new File(Paths.document,uri).uri:uri;}
 export async function discardRecordedMedia(uri:string){try{const file=new File(uri);if(file.exists&&uri.startsWith(Paths.cache.uri))file.delete();}catch{/* The OS owns the recording cache. */}}
-export async function persistMedia(uri:string,kind:Attachment['kind'],duration?:number):Promise<Attachment>{const id=randomUUID();const dir=new Directory(Paths.document,'attachments');dir.create({idempotent:true,intermediates:true});const source=new File(uri);const extension=source.extension||({image:'.jpg',video:'.mp4',audio:'.m4a'}[kind]);const dest=new File(dir,id+extension);source.copy(dest);return {id,kind,uri:'attachments/'+id+extension,duration};}
+export async function persistMedia(uri:string,kind:Attachment['kind'],duration?:number,metadata?:{name?:string;mimeType?:string}):Promise<Attachment>{const id=randomUUID();const dir=new Directory(Paths.document,'attachments');dir.create({idempotent:true,intermediates:true});const source=new File(uri);const extension=/^\.[a-zA-Z0-9]{1,10}$/.test(source.extension)?source.extension:({image:'.jpg',video:'.mp4',audio:'.m4a',document:'.bin'}[kind]);const dest=new File(dir,id+extension);source.copy(dest);return {id,kind,uri:'attachments/'+id+extension,duration,name:metadata?.name?.slice(0,255),mimeType:metadata?.mimeType?.slice(0,160),size:source.size};}
 export async function pickMedia(camera=false,kind:'image'|'video'|'both'='both'):Promise<Attachment[]>{
  if(camera){const p=await Picker.requestCameraPermissionsAsync();if(!p.granted)throw Error('Camera permission denied');}
  const options:Picker.ImagePickerOptions={mediaTypes:kind==='both'?['images','videos']:kind==='image'?['images']:['videos'],allowsMultipleSelection:!camera,quality:0.9};
@@ -13,4 +14,15 @@ export async function pickMedia(camera=false,kind:'image'|'video'|'both'='both')
  if(r.canceled)return [];
  return Promise.all(r.assets.map(a=>persistMedia(a.uri,a.type==='video'||kind==='video'?'video':'image',a.duration??undefined)));
 }
-export async function pickAudio():Promise<Attachment[]>{const r=await Documents.getDocumentAsync({type:'audio/*',copyToCacheDirectory:true,multiple:true});return r.canceled?[]:Promise.all(r.assets.map(a=>persistMedia(a.uri,'audio')));}
+export async function pickAudio():Promise<Attachment[]>{const r=await Documents.getDocumentAsync({type:'audio/*',copyToCacheDirectory:true,multiple:true});return r.canceled?[]:Promise.all(r.assets.map(a=>persistMedia(a.uri,'audio',undefined,{name:a.name,mimeType:a.mimeType})));}
+export async function pickDocuments():Promise<Attachment[]>{const r=await Documents.getDocumentAsync({type:'*/*',copyToCacheDirectory:true,multiple:true});return r.canceled?[]:Promise.all(r.assets.map(a=>persistMedia(a.uri,'document',undefined,{name:a.name,mimeType:a.mimeType})));}
+export async function exportDocument(item:Attachment){
+ if(item.kind!=='document')throw Error('Not a document');
+ const source=new File(resolveMediaUri(item.uri));if(!source.exists)throw Error('File unavailable');
+ if(Platform.OS==='ios'){await Share.share({url:source.uri});return;}
+ const destination=await Directory.pickDirectoryAsync();
+ const name=(item.name||source.name).replace(/[\\/:*?"<>|]/g,'_').replace(/^\.+/,'_').slice(0,255)||source.name;
+ const target=new File(destination,name);
+ if(target.exists)throw Error('A file with this name already exists');
+ source.copy(target);
+}

@@ -17,7 +17,7 @@ test('native Blocks API inserts, moves, converts and removes without replacing M
  assert.equal(api.blocks.clear().source,'');
 });
 test('tool registry and caret navigation work independently of the UI',()=>{
- assert.deepEqual(Object.keys(tools).sort(),['bullet','code','heading','ordered','quote','rule','task','text']);
+ assert.deepEqual(Object.keys(tools).sort(),['attachment','bullet','code','heading','link','ordered','quote','rule','task','text']);
  const api=createEditorCore('# Title\n- [ ] Task',{index:0,start:0,end:5});
  assert.equal(api.caret.next().index,1);
  assert.equal(api.caret.setToBlock(1,'end').caret,4);

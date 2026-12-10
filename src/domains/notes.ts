@@ -1,5 +1,5 @@
 import { z } from 'zod';
-export const attachmentSchema = z.object({id:z.string(),kind:z.enum(['image','video','audio']),uri:z.string(),duration:z.number().optional()});
+export const attachmentSchema = z.object({id:z.string(),kind:z.enum(['image','video','audio','document']),uri:z.string(),duration:z.number().optional(),name:z.string().max(255).optional(),mimeType:z.string().max(160).optional(),size:z.number().int().nonnegative().optional()});
 export const scramblePointSchema=z.object({x:z.number().min(0).max(1),y:z.number().min(0).max(1),angle:z.number().min(-180).max(180)});
 export type ScramblePoint=z.infer<typeof scramblePointSchema>;
 export const noteSchema = z.object({id:z.string(),text:z.string(),folderId:z.string().nullable(),createdAt:z.number(),updatedAt:z.number(),pinned:z.boolean(),bookmarked:z.boolean(),fontSize:z.number().min(14).max(40),attachments:z.array(attachmentSchema),reminderAt:z.number().nullable(),sealed:z.string().nullable(),scramble:z.array(scramblePointSchema).max(240).optional(),mediaScramble:z.array(scramblePointSchema).max(24).optional(),mediaFragments:z.array(z.array(scramblePointSchema).length(9)).max(24).optional(),mediaDust:z.array(z.array(scramblePointSchema).min(1).max(408)).max(24).optional()});

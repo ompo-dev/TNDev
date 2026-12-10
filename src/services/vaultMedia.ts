@@ -16,7 +16,7 @@ function sourceFile(item:Attachment){if(!ownedPath.test(item.uri))throw Error('A
 function checkSize(size:number){if(!Number.isSafeInteger(size)||size<=0||size>MAX_MEDIA_SIZE)throw Error('Protected media must be between 1 byte and 100 MB per file');}
 async function encryptFile(session:Session,noteId:string,item:Attachment):Promise<VaultMediaRef>{
  const source=sourceFile(item);checkSize(source.size);
- const ref=vaultMediaRefSchema.parse({id:item.id,kind:item.kind,fileId:randomUUID(),extension:source.extension,size:source.size,duration:item.duration});
+ const ref=vaultMediaRefSchema.parse({id:item.id,kind:item.kind,fileId:randomUUID(),extension:source.extension,size:source.size,duration:item.duration,name:item.name,mimeType:item.mimeType});
  encrypted.create({idempotent:true,intermediates:true});
  const dest=encryptedFile(ref);dest.create();
  let input:ReturnType<File['open']>|undefined,output:ReturnType<File['open']>|undefined,ok=false;
@@ -62,7 +62,7 @@ async function decryptFile(session:Session,noteId:string,ref:VaultMediaRef,dir:D
   }
   output.close();output=undefined;
   if(dest.size!==ref.size)throw Error('Protected attachment restore incomplete');
-  ok=true;return {id:ref.id,kind:ref.kind,uri:dest.uri,duration:ref.duration};
+  ok=true;return {id:ref.id,kind:ref.kind,uri:dest.uri,duration:ref.duration,name:ref.name,mimeType:ref.mimeType,size:ref.size};
  }finally{try{input?.close();}finally{try{output?.close();}finally{if(!ok)safeDelete(dest);}}}
 }
 export async function sealNoteContent(session:Session,note:Note,existing:VaultMediaRef[]=[]){

@@ -5,8 +5,9 @@
  */
 import {projectBlocks,editBlockDisplay,splitEditorBlock,mergeEditorBlock,formatEditorSelection,type EditorBlock} from '../../domains/editorBlocks.ts';
 import {toggleMarkdownTask} from '../../domains/markdown.ts';
+import {linkMarkdown} from '../../domains/editorMedia.ts';
 export type BlockKind=EditorBlock['kind'];
-export type BlockData={text?:string;level?:number;checked?:boolean};
+export type BlockData={text?:string;level?:number;checked?:boolean;url?:string};
 export type BlockTool={name:BlockKind;import:(data:BlockData)=>string;export:(block:EditorBlock)=>BlockData;validate:(data:BlockData)=>boolean};
 const clean=(value:string|undefined)=>String(value??'').replace(/[\r\n]/g,' ');
 const tool=(name:BlockKind,serialize:(data:BlockData)=>string):BlockTool=>({name,import:serialize,export:b=>({text:b.content,level:b.level,checked:b.checked}),validate:d=>d.text===undefined||typeof d.text==='string'});
@@ -18,7 +19,9 @@ export const tools:Readonly<Record<BlockKind,BlockTool>>={
  task:tool('task',d=>'- ['+(d.checked?'x':' ')+'] '+clean(d.text)),
  quote:tool('quote',d=>'> '+clean(d.text)),
  code:tool('code',d=>'\x60\x60\x60\n'+String(d.text??'')+'\n\x60\x60\x60'),
- rule:tool('rule',()=> '---')
+ rule:tool('rule',()=> '---'),
+ attachment:tool('attachment',()=>{throw Error('Use the file picker to insert an attachment');}),
+ link:tool('link',d=>linkMarkdown(d.text??'',d.url??''))
 };
 export type EditorChange={source:string;index:number;caret:number};
 export type EditorSelection={index:number;start:number;end:number};
@@ -40,6 +43,7 @@ export function createEditorCore(source:string,selection:EditorSelection={index:
    },
    convert:(kind:BlockKind,i=index,data?:BlockData)=>{
     const b=blocks[i];if(!b)throw Error('Unknown block');
+    if(b.kind==='attachment'||b.kind==='link'||kind==='attachment'||kind==='link')return {source,index:i,caret:0};
     const t=tools[kind],d=data??tools[b.kind].export(b);if(!t.validate(d))throw Error('Invalid block data');
     const lines=source.split('\n');lines[i]=t.import(d);return result(lines,i);
    },

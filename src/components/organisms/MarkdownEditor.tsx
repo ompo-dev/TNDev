@@ -1,16 +1,20 @@
 import {useEffect,useImperativeHandle,useMemo,useRef,useState,type Ref} from 'react';
-import {Platform,Text,TextInput,View,Keyboard,type TextStyle} from 'react-native';
+import {Platform,Text,TextInput,View,Keyboard,Linking,Alert,type TextStyle} from 'react-native';
 import {useColors} from '@/hooks/use-colors';
 import {LoggedPressable} from '@/components/atoms/Logged';
 import {AppIcon} from '@/components/atoms/AppIcon';
 import {type InlinePart} from '@/domains/markdown';
 import {projectBlocks,type EditorBlock} from '@/domains/editorBlocks';
-import {createEditorCore,type BlockKind} from '@/lib/editor/core';
+import {AttachmentView} from '@/components/molecules/AttachmentView';
+import {IconAction} from '@/components/molecules/Controls';
+import {safeWebUrl} from '@/domains/editorMedia';
+import type {Attachment} from '@/domains/notes';
+import {createEditorCore,type BlockKind,type BlockData} from '@/lib/editor/core';
 
 type Result={source:string;index:number;caret:number};
 type Selection={start:number;end:number};
-export type MarkdownEditorHandle={focus:()=>void;format:(mark:'bold'|'italic'|'heading'|'task')=>void;done:()=>void;convert:(kind:BlockKind)=>void;insert:(kind:BlockKind)=>void;move:(direction:number)=>void;remove:()=>void};
-export function MarkdownEditor({text,onChange,fontSize=18,disabled=false,autoFocus=false,ref}:{text:string;onChange:(text:string)=>void;fontSize?:number;disabled?:boolean;autoFocus?:boolean;ref?:Ref<MarkdownEditorHandle>}){
+export type MarkdownEditorHandle={focus:()=>void;format:(mark:'bold'|'italic'|'heading'|'task')=>void;done:()=>void;convert:(kind:BlockKind)=>void;insert:(kind:BlockKind,data?:BlockData)=>void;currentIndex:()=>number;move:(direction:number)=>void;remove:()=>void};
+export function MarkdownEditor({text,onChange,fontSize=18,disabled=false,autoFocus=false,attachments=[],protectedNote=false,ref}:{text:string;onChange:(text:string)=>void;fontSize?:number;disabled?:boolean;autoFocus?:boolean;attachments?:Attachment[];protectedNote?:boolean;ref?:Ref<MarkdownEditorHandle>}){
  const c=useColors(),blocks=useMemo(()=>projectBlocks(text),[text]);
  const latest=useRef(text);latest.current=text;
  const inputs=useRef(new Map<number,TextInput>()),selections=useRef(new Map<number,Selection>());
@@ -31,7 +35,8 @@ export function MarkdownEditor({text,onChange,fontSize=18,disabled=false,autoFoc
   focus:()=>{const index=Math.min(last.current,projectBlocks(latest.current).length-1);focus(index,projectBlocks(latest.current)[index].display.length);},
   done:()=>{inputs.current.get(last.current)?.blur();Keyboard.dismiss();setActive(null);setForced(null);},
   convert:kind=>commit(core().blocks.convert(kind)),
-  insert:kind=>commit(core().blocks.insert(kind)),
+  insert:(kind,data)=>commit(core().blocks.insert(kind,data)),
+  currentIndex:()=>Math.min(last.current,projectBlocks(latest.current).length-1),
   move:direction=>{const api=core(),i=api.blocks.getCurrentBlockIndex(),to=i+direction;if(to>=0&&to<api.blocks.getBlocksCount())commit(api.blocks.move(to));},
   remove:()=>commit(core().blocks.delete()),
   format:mark=>{
@@ -43,7 +48,14 @@ export function MarkdownEditor({text,onChange,fontSize=18,disabled=false,autoFoc
  }));
  const runStyle=(kind:InlinePart['kind']):TextStyle=>kind==='bold'?{fontWeight:'700'}:kind==='italic'?{fontStyle:'italic'}:kind==='code'?{fontFamily:'monospace',backgroundColor:c.backgroundElement}:kind==='strike'?{textDecorationLine:'line-through'}:kind==='link'?{color:c.accent,textDecorationLine:'underline'}:{};
  const render=(block:EditorBlock)=>{
-  const index=block.index,task=block.kind==='task',heading=block.kind==='heading',size=heading?fontSize+Math.max(1,5-(block.level??1))*2:fontSize;
+  const index=block.index;
+  const selected=()=>{last.current=index;setActive(index);};
+  if(block.kind==='attachment'){
+   const item=attachments.find(a=>a.id===block.attachmentId);
+   return <View key={'asset-'+index+'-'+block.attachmentId} testID={'attachment-block-'+index} style={{gap:4}}>{item?<AttachmentView item={item} allowExport={!protectedNote}/>:<Text style={{color:c.textTertiary}}>Attachment unavailable</Text>}<View style={{flexDirection:'row',justifyContent:'flex-end'}}><IconAction icon="chevronUp" label="Move attachment up" disabled={disabled||index===0} onPress={()=>{selected();commit(core(index).blocks.move(index-1));}}/><IconAction icon="chevronDown" label="Move attachment down" disabled={disabled||index===blocks.length-1} onPress={()=>{selected();commit(core(index).blocks.move(index+1));}}/><IconAction icon="plus" label="Add paragraph after attachment" disabled={disabled} onPress={()=>commit(core(index).blocks.insert('text'))}/><IconAction icon="trash" label="Remove attachment" disabled={disabled} onPress={()=>commit(core(index).blocks.delete())}/></View></View>;
+  }
+  if(block.kind==='link')return <View key={'link-'+index} testID={'link-block-'+index} style={{flexDirection:'row',alignItems:'center',gap:8}}><LoggedPressable diagnosticLabel="open link" accessibilityRole="link" accessibilityLabel="Open link" disabled={disabled} style={{flex:1,gap:4}} onPress={()=>{const url=safeWebUrl(block.url??'');if(url)void Linking.openURL(url).catch(()=>Alert.alert('TNDev','Unable to open link'));}}><Text style={{color:c.accent,fontSize,textDecorationLine:'underline'}}>{block.display}</Text><Text numberOfLines={1} style={{color:c.textTertiary,fontSize:13}}>{block.url}</Text></LoggedPressable><IconAction icon="plus" label="Add paragraph after link" disabled={disabled} onPress={()=>commit(core(index).blocks.insert('text'))}/><IconAction icon="trash" label="Remove link" disabled={disabled} onPress={()=>commit(core(index).blocks.delete())}/></View>;
+  const task=block.kind==='task',heading=block.kind==='heading',size=heading?fontSize+Math.max(1,5-(block.level??1))*2:fontSize;
   const style:TextStyle={color:c.text,fontSize:size,lineHeight:size*1.48,fontWeight:heading?'700':'400',fontFamily:block.kind==='code'?'monospace':undefined,textDecorationLine:task&&block.checked?'line-through':'none'};
   const inline=block.runs.map((r,i)=><Text key={i} style={runStyle(r.kind)}>{r.text}</Text>);
   const preview=block.kind==='rule'?<View style={{height:1,backgroundColor:c.border,marginVertical:12}}/>:<Text style={style}>{inline.length?inline:<Text style={{color:c.textTertiary}}>{task?'Add task':blocks.length===1?'Something to come back to...':' '}</Text>}</Text>;
@@ -70,7 +82,7 @@ export function MarkdownEditor({text,onChange,fontSize=18,disabled=false,autoFoc
     setForced(v=>v?.index===index?{index:result.index,start:result.caret,end:result.caret}:v);
     const projected=projectBlocks(result.source)[result.index];
     const transformed=projected?.display!==value||result.index!==index;
-    commit(result,transformed);
+    if(projected?.kind==='link'){commit(result,false);Keyboard.dismiss();setActive(null);last.current=result.index;}else commit(result,transformed);
    },
    onSubmitEditing:()=>enter(index),
    onKeyPress:(e:any)=>{

@@ -8,13 +8,14 @@ import {MediaDust} from '@/components/molecules/MediaDust';
 import {AttachmentView} from '@/components/molecules/AttachmentView';
 import {dustCount,dustRect,dustHeight,dustScale,DUST_MAX_PARTS,type DustRect} from '@/domains/mediaFragments';
 import type {Attachment,ScramblePoint} from '@/domains/notes';
+import {withoutAttachmentBlocks} from '@/domains/editorMedia';
 type Mark=Particle&{letter?:string;attachment?:Attachment;asset?:number;rect?:DustRect};
 export function ScrambleGesture({text,attachments,fontSize,busy,onConfirm,onCancel}:{text:string;attachments:Attachment[];fontSize:number;busy:boolean;onConfirm:(layout:ScramblePoint[],mediaLayout:ScramblePoint[][])=>void;onCancel:()=>void}){
  const c=useColors(),reduced=useReducedMotion();
  const [size,setSize]=useState({width:0,height:0}),[scrollY,setScrollY]=useState(0);
  const scroll=useRef<ScrollView>(null);
  const scene=useMemo(()=>{if(!size.width||!size.height)return {marks:[] as Mark[],media:[] as {attachment:Attachment;top:number;height:number}[],height:0};let row=0,col=0;const glyphWidth=fontSize*.62,max=Math.max(1,Math.floor(size.width/glyphWidth));
- const letters:Mark[]=Array.from(text).slice(0,240).flatMap(letter=>{if(letter==='\n'){row++;col=0;return [];}const x=col*glyphWidth,y=row*fontSize*1.48;if(++col>=max){row++;col=0;}return [{letter,x,y,vx:0,vy:0,angle:0,spin:0,width:glyphWidth,height:fontSize*1.15}];});
+ const letters:Mark[]=Array.from(withoutAttachmentBlocks(text)).slice(0,240).flatMap(letter=>{if(letter==='\n'){row++;col=0;return [];}const x=col*glyphWidth,y=row*fontSize*1.48;if(++col>=max){row++;col=0;}return [{letter,x,y,vx:0,vy:0,angle:0,spin:0,width:glyphWidth,height:fontSize*1.15}];});
  let top=letters.length?(row+2)*fontSize*1.48:0;
  const media=attachments.slice(0,24).map(attachment=>{const height=dustHeight(attachment.kind,size.width),entry={attachment,top,height};top+=height+18;return entry;});
  const fragments=media.flatMap(({attachment,top},asset)=>Array.from({length:dustCount(attachment.kind)},(_,piece)=>{const rect=dustRect(attachment.kind,size.width,piece);return {attachment,asset,rect,x:rect.x,y:top+rect.y,vx:0,vy:0,angle:0,spin:0,width:rect.width,height:rect.height,fragment:true,scattered:false};}));
