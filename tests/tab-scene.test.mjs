@@ -15,7 +15,7 @@ test('native tab scenes reserve all native safe-area edges exactly once',()=>{
  for(const name of ['Folders','Search'])assert.ok(read('src/components/screens/'+name+'Screen.tsx').includes('<TabScene'));
  const feed=read('src/components/screens/FeedScreen.tsx');
  assert.ok(feed.includes('<DayScrollFrame'));
- assert.ok(feed.includes('<SettingsScreen onClose='));
+ assert.ok(feed.includes('onPress={openSettingsModal}'));
  assert.ok(feed.indexOf('label="Feed filters"')<feed.indexOf('label="Settings"'));
  assert.ok(feed.includes('useAnimatedKeyboard()'));
  assert.ok(!feed.includes('KeyboardAvoidingView'));
@@ -28,7 +28,12 @@ test('native tab scenes reserve all native safe-area edges exactly once',()=>{
  const root=read('src/app/_layout.tsx');
  assert.ok(root.includes('<ThemeProvider value={theme}>'));
  const settings=read('src/components/screens/SettingsScreen.tsx');
- assert.ok(settings.includes('<SheetFrame visible embedded'));
+ assert.ok(root.includes('<SettingsModalHost/>'));
+ assert.ok(settings.includes("from '@/components/native/SheetFrame'"));
+ assert.ok(settings.includes('nested={nested}'));
+ assert.ok(!settings.includes('<SheetFrame visible embedded'));
+ assert.ok(read('src/components/native/SheetFrame.tsx').includes('renderHeaderBackdrop'));
+ assert.ok(read('src/components/organisms/DayScrollFrameFallback.tsx').includes('<ScreenEdgeFade'));
  assert.ok(settings.includes('select={{value:theme'));
  assert.ok(!settings.includes('splash-icon.png'));
  assert.ok(read('src/components/organisms/ScrambleGesture.tsx').includes('onShouldBlockNativeResponder:()=>true'));

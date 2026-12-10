@@ -11,6 +11,7 @@ import {purgeRevealedMedia,finishVaultCleanup} from '@/services/vaultMedia';
 import {useColors} from '@/hooks/use-colors';
 import {useOTAStartupUpdate} from '@/hooks/useOTAStartupUpdate';
 import {AppUpdateScreen} from '@/components/organisms/AppUpdateScreen';
+import {SettingsModalHost} from '@/components/Settings/SettingsModalHost';
 import {useFonts,Poppins_400Regular,Poppins_500Medium,Poppins_600SemiBold,Poppins_700Bold,Poppins_800ExtraBold} from '@expo-google-fonts/poppins';
 void SplashScreen.preventAutoHideAsync().catch(()=>{});
 export default function Root(){
@@ -20,6 +21,6 @@ export default function Root(){
  useFonts({Poppins_400Regular,Poppins_500Medium,Poppins_600SemiBold,Poppins_700Bold,Poppins_800ExtraBold});
  useEffect(()=>{void AsyncStorage.getItem('tndev.theme').then(v=>{if(v==='light'||v==='dark')Appearance.setColorScheme?.(v);else if(v==='system')Appearance.setColorScheme?.('unspecified');}).catch(()=>{});try{purgeRevealedMedia();}catch{}void hydrate().then(()=>finishVaultCleanup(useNotes.getState().notes)).catch(()=>{});},[hydrate]);
  return <GestureHandlerRootView style={{flex:1,backgroundColor:c.background}}><SafeAreaProvider><ThemeProvider value={theme}><StatusBar style={dark?'light':'dark'}/><View style={{flex:1,backgroundColor:c.background}} onLayout={()=>void SplashScreen.hideAsync().catch(()=>{})}>
- {status==='error'?<AppUpdateScreen phase="storage-error" onRetry={()=>void hydrate()}/>:status==='loading'?<AppUpdateScreen phase="loading"/>:!update.settled?<AppUpdateScreen phase={update.phase==='idle'?'loading':update.phase} progress={update.downloadProgress} onRetry={update.retry} onContinue={update.continueToApp}/>:<Slot/>}
+ {status==='error'?<AppUpdateScreen phase="storage-error" onRetry={()=>void hydrate()}/>:status==='loading'?<AppUpdateScreen phase="loading"/>:!update.settled?<AppUpdateScreen phase={update.phase==='idle'?'loading':update.phase} progress={update.downloadProgress} onRetry={update.retry} onContinue={update.continueToApp}/>:<><Slot/><SettingsModalHost/></>}
  </View></ThemeProvider></SafeAreaProvider></GestureHandlerRootView>;
 }

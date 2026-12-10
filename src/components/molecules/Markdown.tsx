@@ -1,5 +1,25 @@
-import {Text,View} from 'react-native';
+import {Text,TextInput,View} from 'react-native';
 import {useColors} from '@/hooks/use-colors';
 import {LoggedPressable} from '@/components/atoms/Logged';
 import {AppIcon} from '@/components/atoms/AppIcon';
-export function Markdown({text,fontSize=18,onToggle}:{text:string;fontSize?:number;onToggle?:(line:number)=>void}){const c=useColors();return <View style={{gap:7}}>{text.split('\n').map((line,i)=>{const task=/^\s*[-*] \[([ xX])\] (.*)$/.exec(line);const h=/^(#{1,6})\s+(.*)$/.exec(line);const bullet=/^\s*[-*]\s+(.*)$/.exec(line);const source=task?.[2]??h?.[2]??bullet?.[1]??line;const parts=source.split(/(\*\*[^*]+\*\*|\*[^*]+\*|\x60[^\x60]+\x60)/g);const value=<Text selectable={!task} style={{flexShrink:1,color:c.text,fontSize:h?fontSize+Math.max(1,5-h[1].length)*2:fontSize,lineHeight:fontSize*1.48,fontWeight:h?'700':'400',textDecorationLine:task&&task[1]!==' '?'line-through':'none'}}>{bullet&&!task?'• ':''}{parts.map((p,j)=><Text key={j} style={p.startsWith('**')?{fontWeight:'700'}:p.startsWith('*')?{fontStyle:'italic'}:p.startsWith('\x60')?{fontFamily:'monospace',backgroundColor:c.backgroundElement}:undefined}>{p.startsWith('**')?p.slice(2,-2):p.startsWith('*')||p.startsWith('\x60')?p.slice(1,-1):p}</Text>)}</Text>;return task?<LoggedPressable key={i} accessibilityRole="checkbox" accessibilityLabel={source} accessibilityState={{checked:task[1]!==' '}} onPress={()=>onToggle?.(i)} style={{flexDirection:'row',alignItems:'center',gap:9}}><AppIcon name={task[1]!==' '?'check':'circleDot'} color={c.accent} size={20}/>{value}</LoggedPressable>:<View key={i}>{value}</View>;})}</View>;}
+import {parseMarkdownLines,type MarkdownLine} from '@/domains/markdown';
+
+export function Markdown({text,fontSize=18,onToggle,onEdit,onEditTask,compact=false}:{text:string;fontSize?:number;onToggle?:(line:number)=>void;onEdit?:()=>void;onEditTask?:(line:number,value:string)=>void;compact?:boolean}){
+ const c=useColors();const lines=parseMarkdownLines(text);
+ const render=(line:MarkdownLine)=>{
+  const task=line.kind==='task';
+  const value=<Text style={{flexShrink:1,color:c.text,fontSize:line.kind==='heading'?fontSize+Math.max(1,5-(line.level??1))*2:fontSize,lineHeight:fontSize*1.48,fontWeight:line.kind==='heading'?'700':'400',fontFamily:line.kind==='code'?'monospace':undefined,textDecorationLine:task&&line.checked?'line-through':'none'}}>
+   {line.kind==='bullet'?'• ':line.kind==='ordered'?line.marker+' ':''}
+   {line.parts.map((p,j)=><Text key={j} style={p.kind==='bold'?{fontWeight:'700'}:p.kind==='italic'?{fontStyle:'italic'}:p.kind==='code'?{fontFamily:'monospace',backgroundColor:c.backgroundElement}:p.kind==='strike'?{textDecorationLine:'line-through'}:p.kind==='link'?{color:c.accent,textDecorationLine:'underline'}:undefined}>{p.text}</Text>)}
+   {task&&!line.text?<Text style={{color:c.textTertiary}}> {compact?'':'Add task'}</Text>:null}
+  </Text>;
+  const body=onEdit?<LoggedPressable accessibilityRole="button" accessibilityLabel={task?'Edit task':'Edit note text'} onPress={onEdit} style={{flex:1}}>{value}</LoggedPressable>:value;
+  if(task)return <View key={line.index} style={{flexDirection:'row',alignItems:'center',gap:9}}>
+   {onToggle?<LoggedPressable accessibilityRole="checkbox" accessibilityLabel={line.text||'Empty task'} accessibilityState={{checked:line.checked}} onPress={()=>onToggle(line.index)} hitSlop={8}><AppIcon name={line.checked?'check':'circleDot'} color={c.accent} size={20}/></LoggedPressable>:<AppIcon name={line.checked?'check':'circleDot'} color={c.accent} size={20}/>}
+   {onEditTask?<TextInput accessibilityLabel="Task text" value={line.text} onChangeText={v=>onEditTask(line.index,v)} placeholder="Add task" placeholderTextColor={c.textTertiary} style={{flex:1,padding:0,color:c.text,fontSize,lineHeight:fontSize*1.48,textDecorationLine:line.checked?'line-through':'none'}}/>:body}</View>;
+  if(line.kind==='rule')return <View key={line.index} style={{height:1,backgroundColor:c.border,marginVertical:6}}/>;
+  return <View key={line.index} style={line.kind==='quote'?{borderLeftWidth:3,borderLeftColor:c.border,paddingLeft:10}:line.kind==='code'?{backgroundColor:c.surfaceMuted,padding:5,borderRadius:6}:undefined}>{body}</View>;
+ };
+ if(!text.trim()&&onEdit)return <LoggedPressable accessibilityRole="button" accessibilityLabel="Edit note text" onPress={onEdit}><Text style={{fontSize,color:c.textTertiary}}>Something to come back to...</Text></LoggedPressable>;
+ return <View style={{gap:compact?3:7}}>{(compact?lines.slice(0,5):lines).map(render)}</View>;
+}

@@ -1,6 +1,6 @@
 {
     "name": "tndev",
-    "version": "0.4.1",
+    "version": "0.4.2",
     "private": true,
     "main": "expo-router/entry",
     "scripts": {
@@ -29,6 +29,7 @@
         "expo-haptics": "~57.0.3",
         "expo-image": "~57.0.5",
         "expo-image-picker": "~57.0.17",
+        "expo-linear-gradient": "~57.0.2",
         "expo-linking": "~57.0.10",
         "expo-local-authentication": "~57.0.3",
         "expo-notifications": "~57.0.18",
