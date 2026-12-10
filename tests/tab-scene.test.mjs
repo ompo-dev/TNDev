@@ -8,8 +8,9 @@ test('single home route has no tab navigator; editor and folder screens retain s
  for(const p of ['src/components/atoms/TabScene.ios.tsx','src/components/atoms/TabScene.tsx'])assert.match(read(p),/edges=\{\['top','bottom','left','right'\]\}/);
  const feed=read('src/components/screens/FeedScreen.tsx');
  assert.match(feed,/<DateNav date=\{day\}/);
- assert.match(feed,/<FoldersScreen initialFolderId/);
- assert.match(feed,/label="Folders"/);
+ assert.doesNotMatch(feed,/FoldersScreen/);
+ assert.match(feed,/folderId,setFolderId/);assert.match(feed,/testID="folder-form"/);
+ assert.match(feed,/label="Create folder"/);
  assert.match(feed,/label="Camera"/);
  assert.match(feed,/label="Photos"/);
  assert.match(feed,/accessibilityLabel="Search notes"/);
@@ -18,7 +19,7 @@ test('single home route has no tab navigator; editor and folder screens retain s
  assert.ok(feed.includes('useAnimatedKeyboard()'));
  assert.ok(!feed.includes('KeyboardAvoidingView'));
  const editor=read('src/components/organisms/NoteEditor.tsx');
- assert.ok(editor.includes('<SheetFrame visible embedded'));
+ assert.ok(editor.includes('<SheetFrame visible floatingHeader'));assert.ok(!editor.includes('<SheetFrame visible embedded'));assert.match(feed,/<\/DayScrollFrame><\/View>\{edit&&<NoteEditor/);
  assert.ok(editor.includes('useAnimatedKeyboard()'));
  assert.ok(editor.includes('{toolbar}</Animated.View>'));
  assert.ok(!editor.includes('KeyboardAvoidingView'));

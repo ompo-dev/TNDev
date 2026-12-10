@@ -155,7 +155,7 @@ try{
    }finally{await rm(fixtureDir,{recursive:true,force:true}).catch(()=>{});}
  }
  await click('Close');
- await wait(`!!document.querySelector('[aria-label="Quick note"]')`);
+ await wait(`!!document.querySelector('[aria-label="Quick note"]')&&!document.querySelector('[aria-label="Note title"]')`);
  console.log('PASS: close saves and returns to the unified home');
  await click('Previous day');await wait("!document.body.innerText.includes('TNDev synthetic smoke note')");await click('Next day');await wait("document.body.innerText.includes('TNDev synthetic smoke note')");
  await click('Search');
@@ -167,12 +167,11 @@ try{
  await sleep(500);
  await shot('search-dark');
  await click('Close search');
- await click('Folders');
  await click('Create folder');
  await wait("!!document.querySelector('[aria-label=\"Folder name\"]')");
  await evalJS("document.querySelector('[aria-label=\"Folder name\"]').focus()");
  await page.send('Input.insertText',{text:'Project ideas'});
- await click('Folder icon heart');await click('Folder color #54b887');
+ await click('Choose folder icon');await click('Heart');await click('Choose folder color');await click('Folder color #54b887');
  await click('Create');
  await wait("JSON.parse(localStorage.getItem('tndev:v1')||'{}').folders?.some(f=>f.name==='Project ideas'&&f.icon==='heart'&&f.color==='#54b887')");
  await evalJS('document.activeElement?.blur()');
@@ -180,11 +179,11 @@ try{
  await shot('folders-dark');
  await click('Open folder Project ideas');
  await click('Folder actions');
- await wait("document.body.innerText.includes('Search in folder')");
+ await wait("document.body.innerText.includes('Edit folder')");
  await sleep(300);
  await shot('folder-menu-dark');
  await click('Dismiss menu');
- await click('Folder home');
+ await click('Back to parent');
  await wait(`!!document.querySelector('[aria-label="Open folder Project ideas"]')`);
  await shot('unified-home-dark');
  console.log('PASS: date navigation, inline search, folder creation and appearance persistence');

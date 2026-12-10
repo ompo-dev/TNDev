@@ -20,6 +20,8 @@ interface SheetFrameProps {
   titleContent?: ReactNode;
   onClose: () => void;
   onDismiss?: () => void;
+  onShow?: () => void;
+  onHeaderHeight?: (height:number) => void;
   children: ReactNode;
   headerLeading?: ReactNode;
   headerTrailing?: ReactNode;
@@ -54,6 +56,8 @@ export function SheetFrame({
   titleContent,
   onClose,
   onDismiss,
+  onShow,
+  onHeaderHeight,
   children,
   headerLeading,
   headerTrailing,
@@ -176,9 +180,7 @@ export function SheetFrame({
           {floatingHeader && <ScreenEdgeFade edge="top" color={colors.background} height={headerHeight + HEADER_FADE_HEIGHT} />}
           <View
             style={[styles.headerBar, floatingHeader && {overflow:"visible",zIndex:6}]}
-            onLayout={({ nativeEvent }) =>
-              setHeaderHeight(nativeEvent.layout.height)
-            }
+            onLayout={({ nativeEvent }) => {setHeaderHeight(nativeEvent.layout.height);onHeaderHeight?.(nativeEvent.layout.height);}}
           >
             {/* Glass only once content is behind it; keep the header tintless. */}
             {scrolled && !floatingHeader ? (
@@ -204,6 +206,7 @@ export function SheetFrame({
         allowSwipeDismissal={allowSwipeDismissal}
         onRequestClose={onClose}
         onDismiss={onDismiss}
+        onShow={onShow}
       >
         {page}
       </Modal>

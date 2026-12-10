@@ -49,7 +49,7 @@ test('Openfy fades, scroll ruler and reminder share the corrected overlay struct
  assert.ok(editor.indexOf('Recording ·')<editor.indexOf('<View style={styles.dockRow}>'));
  assert.ok(editor.indexOf('<ReminderPicker')<editor.indexOf('<View style={styles.dockRow}>'));
  assert.match(read('src/components/organisms/SheetFrame.tsx'),/<ScreenEdgeFade edge="top"/);
- assert.match(read('src/components/screens/FoldersScreen.tsx'),/<ScreenEdgeFade edge="top"/);
+ assert.match(read('src/components/screens/FeedScreen.tsx'),/<DayScrollFrame/);
  const ruler=read('src/components/molecules/FontRuler.tsx');
  assert.match(ruler,/snapToInterval=\{STEP\}/);
  assert.match(ruler,/width:7\+i\*\.75/);
