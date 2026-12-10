@@ -30,3 +30,17 @@ export function editMarkdownTask(source:string,index:number,value:string){
  const prefix=/^(\s*[-*+]\s+\[[ xX]\])/.exec(lines[index])?.[1];if(!prefix)return source;
  lines[index]=prefix+' '+value.replace(/[\r\n]/g,' ');return lines.join('\n');
 }
+// Enter is a structural Markdown operation, not a keyboard dismissal.
+// Preserve the text on either side of the caret and continue list prefixes.
+export function insertMarkdownLine(source:string,index:number,caret:number){
+ const lines=source.split('\n'),raw=lines[index]??'';
+ const task=/^(\s*[-*+]\s+\[[ xX]\]\s?)(.*)$/.exec(raw);
+ const list=/^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(raw);
+ const prefix=task?.[1]??(list?list[1]+list[2]+' ':'');
+ const content=task?.[2]??(list?list[3]:raw);
+ if(prefix&&!content.trim()){lines[index]='';return {source:lines.join('\n'),index,caret:0};}
+ const at=Math.max(0,Math.min(content.length,caret));
+ const nextPrefix=task?prefix.replace(/\[[ xX]\]/,'[ ]').trimEnd()+' ':list?list[1]+(/^\d/.test(list[2])?String(Number.parseInt(list[2])+1)+list[2].slice(-1):list[2])+' ':'';
+ lines.splice(index,1,prefix+content.slice(0,at),nextPrefix+content.slice(at));
+ return {source:lines.join('\n'),index:index+1,caret:0};
+}

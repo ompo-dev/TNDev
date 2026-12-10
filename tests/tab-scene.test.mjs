@@ -24,6 +24,10 @@ test('native tab scenes reserve all native safe-area edges exactly once',()=>{
  assert.ok(editor.includes('<SheetFrame visible embedded'));
  assert.ok(editor.includes('useIsFocused()'));
  assert.ok(editor.includes('useAnimatedKeyboard()'));
+ assert.ok(editor.includes('dockFillStyle'));
+ assert.ok(editor.includes('doneStyle'));
+ assert.ok(editor.includes('{toolbar}</ScrollView>'));
+ assert.ok(!editor.includes('{keyboard?<View'));
  assert.ok(!editor.includes('KeyboardAvoidingView'));
  const root=read('src/app/_layout.tsx');
  assert.ok(root.includes('<ThemeProvider value={theme}>'));
