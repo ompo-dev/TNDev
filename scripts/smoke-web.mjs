@@ -98,7 +98,9 @@ try{
  await page.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
  await page.send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
  await wait("document.querySelectorAll('[aria-label=\"Task text\"]').length===2 && document.activeElement===document.querySelectorAll('[aria-label=\"Task text\"]')[1]");
+ await sleep(150);
  await page.send('Input.insertText',{text:'Second task'});
+ await sleep(150);
  await wait("document.querySelectorAll('[aria-label=\"Task text\"]')[1].value==='Second task'");
  const checkRect=await evalJS("(()=>{const el=document.querySelector('[role=checkbox][aria-label=\"First task\"]');if(!el)return null;el.scrollIntoView({block:'center'});const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
  assert.ok(checkRect,'First task checkbox exists after Enter');
