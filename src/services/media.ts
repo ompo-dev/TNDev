@@ -1,13 +1,14 @@
 import * as Picker from 'expo-image-picker';
 import * as Documents from 'expo-document-picker';
-import {File,Directory,Paths} from 'expo-file-system';
+import {File,Directory,Paths,FileMode} from 'expo-file-system';
 import {randomUUID} from 'expo-crypto';
 import type {Attachment} from '@/domains/notes';
 import {Platform,Share} from 'react-native';
 export function resolveMediaUri(uri:string){return uri.startsWith('attachments/')?new File(Paths.document,uri).uri:uri;}
 export async function discardImportedMedia(items:Attachment[]){for(const a of items){if(/^attachments\/[a-zA-Z0-9-]{1,80}\.[a-zA-Z0-9]{1,10}$/.test(a.uri)){try{const f=new File(Paths.document,a.uri);if(f.exists)f.delete();}catch{}}}}
 export async function discardRecordedMedia(uri:string){try{const file=new File(uri);if(file.exists&&uri.startsWith(Paths.cache.uri))file.delete();}catch{/* The OS owns the recording cache. */}}
-export async function persistMedia(uri:string,kind:Attachment['kind'],duration?:number,metadata?:{name?:string;mimeType?:string}):Promise<Attachment>{const id=randomUUID();const dir=new Directory(Paths.document,'attachments');dir.create({idempotent:true,intermediates:true});const source=new File(uri);const extension=/^\.[a-zA-Z0-9]{1,10}$/.test(source.extension)?source.extension:({image:'.jpg',video:'.mp4',audio:'.m4a',document:'.bin'}[kind]);const dest=new File(dir,id+extension);source.copy(dest);return {id,kind,uri:'attachments/'+id+extension,duration,name:metadata?.name?.slice(0,255),mimeType:metadata?.mimeType?.slice(0,160),size:source.size};}
+export function actualFileSize(file:File){if(!file.exists)return 0;const h=file.open(FileMode.ReadOnly);try{return h.size??file.size??0;}finally{h.close();}}
+export async function persistMedia(uri:string,kind:Attachment['kind'],duration?:number,metadata?:{name?:string;mimeType?:string}):Promise<Attachment>{const id=randomUUID();const dir=new Directory(Paths.document,'attachments');dir.create({idempotent:true,intermediates:true});const source=new File(uri);const extension=/^\.[a-zA-Z0-9]{1,10}$/.test(source.extension)?source.extension:({image:'.jpg',video:'.mp4',audio:'.m4a',document:'.bin'}[kind]);const dest=new File(dir,id+extension);const size=actualFileSize(source);if(!Number.isSafeInteger(size)||size<=0)throw Error('The selected '+kind+' file is empty or unavailable. Please import it again.');try{source.copy(dest);if(actualFileSize(dest)!==size)throw Error('Incomplete media copy');}catch(e){if(dest.exists)dest.delete();throw e;}return {id,kind,uri:'attachments/'+id+extension,duration,name:metadata?.name?.slice(0,255),mimeType:metadata?.mimeType?.slice(0,160),size};}
 export async function pickMedia(camera=false,kind:'image'|'video'|'both'='both'):Promise<Attachment[]>{
  if(camera){const p=await Picker.requestCameraPermissionsAsync();if(!p.granted)throw Error('Camera permission denied');}
  const options:Picker.ImagePickerOptions={mediaTypes:kind==='both'?['images','videos']:kind==='image'?['images']:['videos'],allowsMultipleSelection:!camera,quality:0.9};

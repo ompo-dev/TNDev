@@ -1,1 +1,2 @@
-export {FoldersScreen as default} from '@/components/screens/FoldersScreen';
+import {Redirect} from 'expo-router';
+export default function LegacyRoute(){return <Redirect href="/"/>;}

@@ -23,7 +23,7 @@ export function DayScrollFrame({ header, footer, bottomEdgeHeight, children }: D
     ? measuredOrigin.y : frame.y;
   const rootHeight = Math.max(0, window.height - originY);
   // Preserve the existing controls' scene edge. Only the background extends to the window edge.
-  const bottomExtension = Platform.OS === 'ios' ? rootHeight - frame.height : 0;
+  const bottomExtension = 0;
   const measureWindowEdge = useCallback(() => {
     if (Platform.OS !== 'ios') return;
     root.current?.measureInWindow((_x, y, width, height) => {
@@ -38,7 +38,7 @@ export function DayScrollFrame({ header, footer, bottomEdgeHeight, children }: D
   const [top, setTop] = useState(64);
   const [bottom, setBottom] = useState(safe.bottom + 100);
   return <View ref={root} collapsable={false} onLayout={measureWindowEdge} testID="day-scroll-frame"
-    style={[styles.fill, {backgroundColor: colors.background}, Platform.OS === 'ios' && { flex: 0, height: rootHeight }]}>
+    style={[styles.fill, {backgroundColor: colors.background}, { flex: 1 }]}>
     <View style={styles.fill}>
       <View style={[styles.fill, { paddingLeft: safe.left, paddingRight: safe.right }]}>
         {children({ top: safe.top + top, bottom: bottom + Math.max(0, bottomExtension) })}

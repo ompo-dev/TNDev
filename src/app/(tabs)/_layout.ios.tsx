@@ -1,4 +1,2 @@
-import {NativeTabs} from 'expo-router/unstable-native-tabs';
-import {useWindowDimensions,type ViewStyle} from 'react-native';
-import {useColors} from '@/hooks/use-colors';
-export default function Layout(){const {Label,Icon}=NativeTabs.Trigger;const {height}=useWindowDimensions();const c=useColors();const contentStyle:ViewStyle={backgroundColor:c.background};const feedContentStyle:ViewStyle={...contentStyle,minHeight:height};return <NativeTabs tintColor="#008df5"><NativeTabs.Trigger disableAutomaticContentInsets contentStyle={feedContentStyle} name="index"><Label>Feed</Label><Icon sf={{default:'tray',selected:'tray.fill'}}/></NativeTabs.Trigger><NativeTabs.Trigger disableAutomaticContentInsets contentStyle={contentStyle} name="folders"><Label>Folders</Label><Icon sf={{default:'folder',selected:'folder.fill'}}/></NativeTabs.Trigger><NativeTabs.Trigger disableAutomaticContentInsets contentStyle={contentStyle} name="search" role="search"><Label>Search</Label><Icon sf="magnifyingglass"/></NativeTabs.Trigger></NativeTabs>;}
+import {Slot} from 'expo-router';
+export default function Layout(){return <Slot/>;}

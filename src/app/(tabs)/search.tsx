@@ -1,1 +1,2 @@
-export {SearchScreen as default} from '@/components/screens/SearchScreen';
+import {Redirect} from 'expo-router';
+export default function LegacyRoute(){return <Redirect href="/"/>;}

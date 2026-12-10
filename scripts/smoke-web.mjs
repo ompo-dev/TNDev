@@ -66,7 +66,7 @@ try{
  await page.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});
  await page.send('Page.navigate',{url});
  await wait("!!document.querySelector('[aria-label=\"Quick note\"]')");
- const composerAboveTabs=async()=>assert.equal(await evalJS("(()=>{const a=document.querySelector('[data-testid=\"feed-composer\"]');const b=document.querySelector('[aria-label=\"Feed\"][role=\"tab\"]');if(!a||!b)return false;const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return x.height>0&&x.bottom<=y.top+1})()"),true,'Composer must not overlap tabs');
+ const composerAboveTabs=async()=>assert.equal(await evalJS(`(()=>{const a=document.querySelector('[data-testid="feed-composer"]');if(!a)return false;const r=a.getBoundingClientRect();return r.height>0&&r.bottom<=innerHeight+1&&!document.querySelector('[role="tab"]')})()`),true,'Composer remains within the unified home and no tabs exist');
  await composerAboveTabs();
  await evalJS("document.querySelector('[aria-label=\"Quick note\"]').focus()");
  await page.send('Emulation.setDeviceMetricsOverride',{width:430,height:580,deviceScaleFactor:1,mobile:false});
@@ -87,9 +87,8 @@ try{
  await page.send('Page.reload');
  await wait("document.body.innerText.includes('TNDev synthetic smoke note')");
  await click('Open note');
- await wait("document.body.innerText.includes('Saved item')");
- await wait("!!document.querySelector('[aria-label=\"Feed\"][role=\"tab\"]') && !!document.querySelector('[aria-label=\"Folders\"][role=\"tab\"]')");
- assert.equal(await evalJS("!!document.querySelector('[aria-label=\"Settings\"][role=\"tab\"]')"),false);
+ await wait(`!!document.querySelector('[aria-label="Note title"]')`);
+ assert.equal(await evalJS(`document.querySelectorAll('[role="tab"]').length`),0);
  await sleep(700);
  await shot('editor-dark');
  await click('Insert checklist');
@@ -155,9 +154,10 @@ try{
      console.log('PASS: photo, audio, video, document and link blocks imported, persisted and restored');
    }finally{await rm(fixtureDir,{recursive:true,force:true}).catch(()=>{});}
  }
- await click('Feed');
- await wait("!document.body.innerText.includes('Saved item')");
- console.log('PASS: pressing the active Feed tab saves and closes the embedded note');
+ await click('Close');
+ await wait(`!!document.querySelector('[aria-label="Quick note"]')`);
+ console.log('PASS: close saves and returns to the unified home');
+ await click('Previous day');await wait("!document.body.innerText.includes('TNDev synthetic smoke note')");await click('Next day');await wait("document.body.innerText.includes('TNDev synthetic smoke note')");
  await click('Search');
  await wait("!!document.querySelector('[aria-label=\"Search notes\"]')");
  await evalJS("document.querySelector('[aria-label=\"Search notes\"]').focus()");
@@ -166,13 +166,15 @@ try{
  await evalJS('document.activeElement?.blur()');
  await sleep(500);
  await shot('search-dark');
+ await click('Close search');
  await click('Folders');
  await click('Create folder');
  await wait("!!document.querySelector('[aria-label=\"Folder name\"]')");
  await evalJS("document.querySelector('[aria-label=\"Folder name\"]').focus()");
  await page.send('Input.insertText',{text:'Project ideas'});
+ await click('Folder icon heart');await click('Folder color #54b887');
  await click('Create');
- await wait("JSON.parse(localStorage.getItem('tndev:v1')||'{}').folders?.some(f=>f.name==='Project ideas')");
+ await wait("JSON.parse(localStorage.getItem('tndev:v1')||'{}').folders?.some(f=>f.name==='Project ideas'&&f.icon==='heart'&&f.color==='#54b887')");
  await evalJS('document.activeElement?.blur()');
  await sleep(500);
  await shot('folders-dark');
@@ -182,7 +184,11 @@ try{
  await sleep(300);
  await shot('folder-menu-dark');
  await click('Dismiss menu');
- await click('Feed');
+ await click('Folder home');
+ await wait(`!!document.querySelector('[aria-label="Open folder Project ideas"]')`);
+ await shot('unified-home-dark');
+ console.log('PASS: date navigation, inline search, folder creation and appearance persistence');
+ if(process.env.TNDEV_HOME_ONLY==='1'){assert.deepEqual(errors,[]);console.log('PASS: unified home smoke; no uncaught JS exceptions.');}else{
  await click('Settings');
  await wait("document.body.innerText.includes('Appearance')");
  await sleep(500);
@@ -202,6 +208,7 @@ try{
  await shot('settings-updates-dark');
  assert.deepEqual(errors,[]);
  console.log('PASS: web boot, create note, persistence after reload, editor open/close, search, create folder, settings. No uncaught JS exceptions.');
+ }
  console.log('Screenshots: '+output);
 }finally{
  for(const socket of connections)socket.close();

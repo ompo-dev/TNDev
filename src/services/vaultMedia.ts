@@ -2,6 +2,7 @@ import {Directory,File,FileMode,Paths} from 'expo-file-system';
 import {randomUUID} from 'expo-crypto';
 import type {Attachment,Note} from '@/domains/notes';
 import {MEDIA_CHUNK,MEDIA_OVERHEAD,MAX_MEDIA_COUNT,MAX_MEDIA_SIZE,MAX_MEDIA_TOTAL,mediaAAD,mediaCipherSize,decodeVaultContent,encodeVaultContent,isMediaSealed,unwrapMediaSealed,vaultMediaRefSchema,type VaultMediaRef} from '@/domains/vaultMedia';
+import {actualFileSize} from './media';
 import type {openVault} from './vault';
 type Session=Awaited<ReturnType<typeof openVault>>;
 export type RevealedMedia={attachments:Attachment[];refs:VaultMediaRef[];dispose:()=>void};
@@ -13,10 +14,10 @@ const ownedPath=/^attachments\/[a-zA-Z0-9-]{1,80}\.[a-zA-Z0-9]{1,10}$/;
 const safeDelete=(f:File|Directory)=>{if(f.exists)f.delete();};
 function encryptedFile(ref:VaultMediaRef){return new File(encrypted,ref.fileId+'.sealed');}
 function sourceFile(item:Attachment){if(!ownedPath.test(item.uri))throw Error('Attachment is not in TNDev-owned storage');return new File(originals,item.uri.slice('attachments/'.length));}
-function checkSize(size:number){if(!Number.isSafeInteger(size)||size<=0||size>MAX_MEDIA_SIZE)throw Error('Protected media must be between 1 byte and 100 MB per file');}
+function checkSize(size:number,kind:string){if(!Number.isSafeInteger(size)||size<=0)throw Error('The '+kind+' attachment is empty or missing. Remove it and import it again. Your note was not changed.');if(size>MAX_MEDIA_SIZE)throw Error('The '+kind+' attachment is '+(size/1048576).toFixed(1)+' MB; the limit is 100 MB per file.');}
 async function encryptFile(session:Session,noteId:string,item:Attachment):Promise<VaultMediaRef>{
- const source=sourceFile(item);checkSize(source.size);
- const ref=vaultMediaRefSchema.parse({id:item.id,kind:item.kind,fileId:randomUUID(),extension:source.extension,size:source.size,duration:item.duration,name:item.name,mimeType:item.mimeType});
+ const source=sourceFile(item),size=actualFileSize(source);checkSize(size,item.kind);
+ const ref=vaultMediaRefSchema.parse({id:item.id,kind:item.kind,fileId:randomUUID(),extension:source.extension,size,duration:item.duration,name:item.name,mimeType:item.mimeType,waveform:item.waveform});
  encrypted.create({idempotent:true,intermediates:true});
  const dest=encryptedFile(ref);dest.create();
  let input:ReturnType<File['open']>|undefined,output:ReturnType<File['open']>|undefined,ok=false;
@@ -29,9 +30,9 @@ async function encryptFile(session:Session,noteId:string,item:Attachment):Promis
    if(sealed.length!==n+MEDIA_OVERHEAD)throw Error('Unexpected encrypted media frame size');
    output.writeBytes(sealed);offset+=n;
   }
-  if(source.size!==ref.size)throw Error('Attachment changed during encryption');
+  if(actualFileSize(source)!==ref.size)throw Error('Attachment changed during encryption');
   output.close();output=undefined;
-  if(dest.size!==mediaCipherSize(ref.size))throw Error('Encrypted attachment write incomplete');
+  if(actualFileSize(dest)!==mediaCipherSize(ref.size))throw Error('Encrypted attachment write incomplete');
   // Verify the bytes persisted on disk before allowing deletion of originals.
   input.offset=0;
   const verify=dest.open(FileMode.ReadOnly);
@@ -47,7 +48,7 @@ async function encryptFile(session:Session,noteId:string,item:Attachment):Promis
 }
 async function decryptFile(session:Session,noteId:string,ref:VaultMediaRef,dir:Directory,isCurrent:()=>boolean):Promise<Attachment>{
  const source=encryptedFile(ref);
- if(!source.exists||source.size!==mediaCipherSize(ref.size))throw Error('Protected attachment is missing or incomplete');
+ if(!source.exists||actualFileSize(source)!==mediaCipherSize(ref.size))throw Error('Protected attachment is missing or incomplete');
  const dest=new File(dir,ref.id+ref.extension);dest.create();
  let input:ReturnType<File['open']>|undefined,output:ReturnType<File['open']>|undefined,ok=false;
  try{
@@ -61,13 +62,13 @@ async function decryptFile(session:Session,noteId:string,ref:VaultMediaRef,dir:D
    output.writeBytes(plain);offset+=n;
   }
   output.close();output=undefined;
-  if(dest.size!==ref.size)throw Error('Protected attachment restore incomplete');
-  ok=true;return {id:ref.id,kind:ref.kind,uri:dest.uri,duration:ref.duration,name:ref.name,mimeType:ref.mimeType,size:ref.size};
+  if(actualFileSize(dest)!==ref.size)throw Error('Protected attachment restore incomplete');
+  ok=true;return {id:ref.id,kind:ref.kind,uri:dest.uri,duration:ref.duration,name:ref.name,mimeType:ref.mimeType,size:ref.size,waveform:ref.waveform};
  }finally{try{input?.close();}finally{try{output?.close();}finally{if(!ok)safeDelete(dest);}}}
 }
 export async function sealNoteContent(session:Session,note:Note,existing:VaultMediaRef[]=[]){
  if(note.attachments.length>MAX_MEDIA_COUNT)throw Error('Protected notes support up to 24 attachments');
- let total=0;for(const a of note.attachments){const prior=existing.find(r=>r.id===a.id);const size=prior?.size??sourceFile(a).size;checkSize(size);total+=size;}
+ let total=0;for(const a of note.attachments){const prior=existing.find(r=>r.id===a.id);const size=prior?.size??actualFileSize(sourceFile(a));checkSize(size,a.kind);total+=size;}
  if(total>MAX_MEDIA_TOTAL)throw Error('Protected attachments exceed 250 MB total');
  const refs:VaultMediaRef[]=[],sourceUris:string[]=[];
  for(const a of note.attachments){

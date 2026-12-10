@@ -2,5 +2,5 @@ import {SafeAreaView,type SafeAreaViewProps} from 'react-native-safe-area-contex
 
 // JS tabs already reserve their own bottom space, including the home indicator.
 export function TabScene(props:SafeAreaViewProps){
- return <SafeAreaView {...props} edges={['top','left','right']}/>;
+ return <SafeAreaView {...props} edges={['top','bottom','left','right']}/>;
 }

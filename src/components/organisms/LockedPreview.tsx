@@ -7,7 +7,7 @@ import {MediaDust} from '@/components/molecules/MediaDust';
 import {MediaFragment} from '@/components/molecules/MediaFragment';
 import {MEDIA_PARTS,MEDIA_PIECE,fragmentOffset,fragmentPoint,mediaOrigin,dustRect,dustCount,dustHeight,DUST_AUDIO_COLUMNS,DUST_AUDIO_ROWS} from '@/domains/mediaFragments';
 import type {Attachment,ScramblePoint} from '@/domains/notes';
-import {scrambleGlyphs,scrambleDisplay,projectBlocks,type ScrambleGlyph} from '@/domains/editorBlocks';
+import {scrambleGlyphs,scrambleDisplay,type ScrambleGlyph} from '@/domains/editorBlocks';
 import {imageColors} from '@/services/mediaAnalysis';
 import {ShuffledPhoto,NoiseAudio} from '@/components/molecules/ObscuredMedia';
 import type {MediaMask} from '@/domains/mediaMask';
@@ -21,7 +21,7 @@ export function LockedPreview({id,layout,mediaLayout,mediaFragments,mediaDust,me
   const complete=useRef(onArranged);complete.current=onArranged;
   const revealing=revealText!==null;
   const maskHeight=mediaMask?.length?Math.max(height-345,...mediaMask.map(m=>(m.y*(m.extent??1.5)*bounds.width)+dustHeight(m.kind,bounds.width)+12)):0;
-  const orderedMedia=useMemo(()=>{if(!revealing)return [];const ids=projectBlocks(revealText??'').flatMap(b=>b.attachmentId?[b.attachmentId]:[]);return [...ids.map(id=>revealAttachments.find(a=>a.id===id)).filter((a):a is Attachment=>!!a),...revealAttachments.filter(a=>!ids.includes(a.id))];},[revealing,revealText,revealAttachments]);
+
   const [palette,setPalette]=useState<Record<string,string[]>>({}),[analyzed,setAnalyzed]=useState(false);
   useEffect(()=>{let live=true;setPalette({});setAnalyzed(false);if(!revealing)return;void Promise.all(revealAttachments.filter(a=>a.kind==='image').map(async a=>[a.id,await imageColors(a)] as const)).then(values=>{if(live){setPalette(Object.fromEntries(values));setAnalyzed(true);}});return()=>{live=false;};},[revealing,revealAttachments]);
   const marks=useMemo(()=>{
@@ -53,7 +53,7 @@ export function LockedPreview({id,layout,mediaLayout,mediaFragments,mediaDust,me
       {marks.map(m=>m.letter==='\n'?null:<Animated.Text key={m.i} style={{position:'absolute',left:0,top:0,color:m.glyph.accent?c.accent:c.text,fontSize:m.glyph.size,fontWeight:m.glyph.weight,fontStyle:m.glyph.italic?'italic':'normal',textDecorationLine:m.glyph.strike?'line-through':'none',opacity:revealing?progress.interpolate({inputRange:[0,.8,1],outputRange:[.8,1,.15]}):.7,transform:[{translateX:revealing?progress.interpolate({inputRange:[0,1],outputRange:[m.x,m.endX]}):m.x},{translateY:revealing?progress.interpolate({inputRange:[0,1],outputRange:[m.y,m.endY]}):m.y},{rotate:revealing?progress.interpolate({inputRange:[0,1],outputRange:[m.angle+'deg','0deg']}):m.angle+'deg'}]}}>{m.letter}</Animated.Text>)}
       {tiles.map(m=><Animated.View key={'media-'+m.i} style={{position:'absolute',left:0,top:0,width:m.rect?m.rect.width:MEDIA_PIECE,height:m.rect?m.rect.height:MEDIA_PIECE,opacity:revealing?progress.interpolate({inputRange:[0,.8,1],outputRange:[.8,1,.15]}):.75,transform:[{translateX:revealing?progress.interpolate({inputRange:[0,1],outputRange:[m.x,m.endX]}):m.x},{translateY:revealing?progress.interpolate({inputRange:[0,1],outputRange:[m.y,m.endY]}):m.y},{rotate:revealing?progress.interpolate({inputRange:[0,1],outputRange:[m.angle+'deg','0deg']}):m.angle+'deg'}]}}>{m.rect?<Animated.View style={{transform:[{scale:revealing?progress.interpolate({inputRange:[0,1],outputRange:[.42,1]}):.42}]}}><MediaDust attachment={m.a} rect={m.rect} color={m.a?palette[m.a.id]?.[m.piece]:undefined}/></Animated.View>:<MediaFragment attachment={m.a} index={m.piece}/>}</Animated.View>)}
     </View>
-    {mediaMask?.length?<View pointerEvents="box-none" style={{position:'absolute',top:0,left:0,right:0,bottom:75}}>{mediaMask.map((mask,i)=><View key={i} style={{position:'absolute',top:mask.y*(mask.extent??1.5)*bounds.width,left:0,right:0}}>{mask.kind==='audio'?<NoiseAudio id={id+'-'+i} interactive={!revealing}/>:mask.kind==='image'?<ShuffledPhoto id={id+'-'+i} item={revealing&&orderedMedia[i]?.kind==='image'?orderedMedia[i]:undefined}/>:<View style={{height:64,alignItems:'center',justifyContent:'center'}}><AppIcon name={mask.kind==='video'?'video':'fileText'}/></View>}</View>)}</View>:null}
+    {mediaMask?.length?<View pointerEvents="box-none" style={{position:'absolute',top:0,left:0,right:0,bottom:75}}>{mediaMask.map((mask,i)=><View key={i} style={{position:'absolute',top:mask.y*(mask.extent??1.5)*bounds.width,left:0,right:0}}>{mask.kind==='audio'?<NoiseAudio id={id+'-'+i} interactive={!revealing}/>:mask.kind==='image'?<ShuffledPhoto id={id+'-'+i}/>:<View style={{height:64,alignItems:'center',justifyContent:'center'}}><AppIcon name={mask.kind==='video'?'video':'fileText'}/></View>}</View>)}</View>:null}
     {!revealing&&<View style={{flexDirection:'row',gap:8,alignItems:'center',backgroundColor:c.surface,borderRadius:999,paddingLeft:12}}>
       <AppIcon name="lock"/>
       <PillAction label={busy?'Authenticating…':'Reveal Note'} disabled={busy} onPress={onReveal}/>
