@@ -3,7 +3,7 @@
     "name": "TNDev",
     "slug": "tndev",
     "scheme": "tndev",
-    "version": "0.4.2",
+    "version": "0.4.3",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "ios": {

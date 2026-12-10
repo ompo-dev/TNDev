@@ -5,22 +5,25 @@ import {useColors} from '@/hooks/use-colors';
 import {PillAction,GlassGroup,IconAction} from '@/components/molecules/Controls';
 import {pushLetters,stepLetters,captureScramble,type Particle} from '@/domains/letterPhysics';
 import Svg,{Defs,ClipPath,Path,Image as SvgImage} from 'react-native-svg';
+import {imageColors,audioPeaks} from '@/services/mediaAnalysis';
 import {resolveMediaUri} from '@/services/media';
 import {scrambleGlyphs,type ScrambleGlyph} from '@/domains/editorBlocks';
 import {AttachmentView} from '@/components/molecules/AttachmentView';
 import {dustCount,dustRect,dustHeight,DUST_MAX_PARTS,type DustRect} from '@/domains/mediaFragments';
 import type {Attachment,ScramblePoint} from '@/domains/notes';
 
-type Mark=Particle&{letter?:string;glyph?:ScrambleGlyph;attachment?:Attachment;asset?:number;rect?:DustRect};
+type Mark=Particle&{letter?:string;glyph?:ScrambleGlyph;attachment?:Attachment;asset?:number;rect?:DustRect;piece?:number};
 export function ScrambleGesture({text,attachments,fontSize,busy,onConfirm,onCancel}:{text:string;attachments:Attachment[];fontSize:number;busy:boolean;onConfirm:(layout:ScramblePoint[],mediaLayout:ScramblePoint[][])=>void;onCancel:()=>void}){
  const c=useColors(),reduced=useReducedMotion();
  const [size,setSize]=useState({width:0,height:0}),[scrollY,setScrollY]=useState(0);
  const scroll=useRef<ScrollView>(null);
+ const [analysis,setAnalysis]=useState<Record<string,{colors:string[];peaks:number[]}>>({});
+ useEffect(()=>{let active=true;void (async()=>{for(const a of attachments.slice(0,24)){if(!active)return;const colors=a.kind==='image'?await imageColors(a):[],peaks=a.kind==='audio'?await audioPeaks(a,68):[];if(active)setAnalysis(v=>({...v,[a.id]:{colors,peaks}}));}})();return()=>{active=false;};},[attachments]);
  const scene=useMemo(()=>{if(!size.width||!size.height)return {marks:[] as Mark[],media:[] as {attachment:Attachment;top:number;height:number}[],height:0};let lineY=0,lineX=0,lineHeight=fontSize*1.48;
  const letters:Mark[]=scrambleGlyphs(text,fontSize).slice(0,240).flatMap(glyph=>{const letter=glyph.letter;if(letter==='\n'){lineY+=lineHeight;lineX=0;lineHeight=fontSize*1.48;return [];}const width=glyph.size*(/\p{Extended_Pictographic}/u.test(letter)?1:.62);if(lineX+width>size.width){lineY+=lineHeight;lineX=0;lineHeight=fontSize*1.48;}const x=lineX,y=lineY;lineX+=width;lineHeight=Math.max(lineHeight,glyph.size*1.48);return [{letter,glyph,x,y,vx:0,vy:0,angle:0,spin:0,width,height:glyph.size*1.15}];});
  let top=letters.length?lineY+lineHeight+18:0;
  const media=attachments.slice(0,24).map(attachment=>{const height=dustHeight(attachment.kind,size.width),entry={attachment,top,height};top+=height+18;return entry;});
- const fragments=media.flatMap(({attachment,top},asset)=>Array.from({length:dustCount(attachment.kind)},(_,piece)=>{const rect=dustRect(attachment.kind,size.width,piece);return {attachment,asset,rect,x:rect.x,y:top+rect.y,vx:0,vy:0,angle:0,spin:0,width:rect.width,height:rect.height,fragment:true,scattered:false};}));
+ const fragments=media.flatMap(({attachment,top},asset)=>Array.from({length:dustCount(attachment.kind)},(_,piece)=>{const rect=dustRect(attachment.kind,size.width,piece);return {attachment,asset,piece,rect,x:rect.x,y:top+rect.y,vx:0,vy:0,angle:0,spin:0,width:rect.width,height:rect.height,fragment:true,scattered:false};}));
  return {marks:[...letters,...fragments],media,height:Math.max(size.height,top)};
  },[text,attachments,fontSize,size]);
  const marks:Mark[]=scene.marks;
@@ -39,12 +42,12 @@ export function ScrambleGesture({text,attachments,fontSize,busy,onConfirm,onCanc
  },[size,scene.height,busy,reduced]);
  function confirm(){const a:Particle[]=[],b:Particle[][]=attachments.slice(0,24).map(()=>[]);particles.current.forEach((p,i)=>{const mark=marks[i];if(mark?.asset!==undefined)b[mark.asset].push(p);else a.push(p);});onConfirm(captureScramble(a,size.width,scene.height),b.map(group=>captureScramble(group,size.width,scene.height,DUST_MAX_PARTS)));}
  const shattered=new Set<number>();frame.forEach((p,i)=>{if(p.scattered&&marks[i]?.asset!==undefined)shattered.add(marks[i].asset!);});
- const layers=scene.media.map(({attachment,top,height},asset)=>({attachment,top,height,asset,solid:[] as string[],dust:[] as string[]}));
+ const layers=scene.media.map(({attachment,top,height},asset)=>({attachment,top,height,asset,solid:[] as string[],dust:new Map<string,string[]>()}));
  frame.forEach((p,i)=>{const m=marks[i];if(m?.asset===undefined||!m.rect||!shattered.has(m.asset)||p.y+(p.height??2)<scrollY||p.y>scrollY+size.height)return;const layer=layers[m.asset];if(!layer)return;const w=p.width??2,h=p.height??2;
    const x=p.x,y=p.y;const path='M'+x.toFixed(1)+' '+y.toFixed(1)+'h'+w.toFixed(1)+'v'+h.toFixed(1)+'h-'+w.toFixed(1)+'z';
-   if(p.scattered)layer.dust.push(path);else layer.solid.push(path);
+   if(p.scattered){const color=analysis[m.attachment!.id]?.colors[m.piece??0]??c.textSecondary;const paths=layer.dust.get(color);if(paths)paths.push(path);else layer.dust.set(color,[path]);}else layer.solid.push(path);
  });
- const visibleLayers=layers.filter(l=>l.solid.length||l.dust.length).map(l=>({...l,solid:l.solid.join(''),dust:l.dust.join('')}));
+ const visibleLayers=layers.filter(l=>l.solid.length||l.dust.size).map(l=>({...l,solid:l.solid.join(''),dust:[...l.dust].map(([color,paths])=>({color,path:paths.join('')}))}));
  const page=(direction:number)=>{const y=Math.max(0,Math.min(scene.height-size.height,scrollY+direction*size.height*.8));setScrollY(y);scroll.current?.scrollTo({y,animated:false});};
  return <View style={{flex:1,paddingHorizontal:20,paddingTop:12,paddingBottom:12,gap:12}}>
   <View onLayout={e=>{const {width,height}=e.nativeEvent.layout;setSize(v=>Math.abs(v.width-width)<1&&Math.abs(v.height-height)<1?v:{width,height});}} style={{flex:1,overflow:'hidden'}}>
@@ -52,7 +55,7 @@ export function ScrambleGesture({text,attachments,fontSize,busy,onConfirm,onCanc
     <View style={{height:scene.height,width:size.width,overflow:'hidden'}}>
      <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
       {scene.media.map(({attachment,top,height},i)=>!shattered.has(i)&&top+height>=scrollY&&top<=scrollY+size.height?<View key={attachment.id} style={{position:'absolute',top,left:0,width:size.width,height}}><AttachmentView item={attachment}/></View>:null)}
-      {visibleLayers.length>0&&<Svg pointerEvents="none" width={size.width} height={size.height} viewBox={'0 '+scrollY+' '+size.width+' '+size.height} style={{position:'absolute',top:scrollY,left:0}}><Defs>{visibleLayers.filter(l=>l.attachment.kind==='image').map(l=><ClipPath key={l.asset} id={'media-clip-'+l.asset}><Path d={l.solid||'M0 0'}/></ClipPath>)}</Defs>{visibleLayers.map(l=><React.Fragment key={l.asset}>{l.attachment.kind==='image'?<SvgImage href={resolveMediaUri(l.attachment.uri)} x={0} y={l.top} width={size.width} height={l.height} preserveAspectRatio="xMidYMid slice" clipPath={'url(#media-clip-'+l.asset+')'}/>:<Path d={l.solid||'M0 0'} fill={c.textTertiary}/>}<Path d={l.dust||'M0 0'} fill={c.textSecondary}/></React.Fragment>)}</Svg>}
+      {visibleLayers.length>0&&<Svg pointerEvents="none" width={size.width} height={size.height} viewBox={'0 '+scrollY+' '+size.width+' '+size.height} style={{position:'absolute',top:scrollY,left:0}}><Defs>{visibleLayers.filter(l=>l.attachment.kind==='image').map(l=><ClipPath key={l.asset} id={'media-clip-'+l.asset}><Path d={l.solid||'M0 0'}/></ClipPath>)}</Defs>{visibleLayers.map(l=><React.Fragment key={l.asset}>{l.attachment.kind==='image'?<SvgImage href={resolveMediaUri(l.attachment.uri)} x={0} y={l.top} width={size.width} height={l.height} preserveAspectRatio="xMidYMid slice" clipPath={'url(#media-clip-'+l.asset+')'}/>:<Path d={l.solid||'M0 0'} fill={c.textTertiary}/>}{l.dust.map(d=><Path key={d.color} d={d.path} fill={d.color}/>)}</React.Fragment>)}</Svg>}
       {frame.map((p,i)=>{const mark=marks[i];if(!mark||mark.attachment||p.y+(p.height??fontSize)<scrollY-40||p.y>scrollY+size.height+40)return null;return <Text key={i} style={{position:'absolute',left:p.x,top:p.y,fontSize:mark.glyph?.size??fontSize,fontWeight:mark.glyph?.weight,fontStyle:mark.glyph?.italic?'italic':'normal',textDecorationLine:mark.glyph?.strike?'line-through':'none',color:mark.glyph?.accent?c.accent:c.text,transform:[{rotate:p.angle+'deg'}]}}>{mark.letter}</Text>;})}
      </View>
      <View {...responder.panHandlers} accessibilityLabel="Swipe to scatter letters and media" style={[StyleSheet.absoluteFill,{touchAction:'none'} as any]}/>

@@ -16,7 +16,8 @@ test('lock projects visible glyphs and formatting rather than Markdown markers o
 test('dock and OK share a centered row; attachment actions are gesture-gated',()=>{
  const editor=read('src/components/organisms/NoteEditor.tsx');
  assert.match(editor,/dockRow:\{height:Metrics.dock,flexDirection:'row',alignItems:'center'/);
- assert.match(editor,/done:\{position:'absolute',right:0,top:0,bottom:0/);
+ assert.match(editor,/done:\{height:46,alignItems:'center',justifyContent:'center'/);
+ assert.match(editor,/<GlassGroup style=\{\{width:46,height:46\}\}><IconAction icon="check"/);
  assert.match(editor,/measure\(bodyRef\)/);
  assert.doesNotMatch(editor,/disabled=\{busy\|\|Boolean\(base.sealed\)/);
  const blocks=read('src/components/organisms/MarkdownEditor.tsx');
@@ -27,6 +28,32 @@ test('dock and OK share a centered row; attachment actions are gesture-gated',()
  assert.match(lock,/scrambleGlyphs\(text,fontSize\)/);
  assert.match(lock,/<SvgImage/);
  assert.doesNotMatch(lock,/<MediaDust/);
+});
+test('media uses decoded samples and colors rather than fabricated bars or gray dust during authenticated animation',()=>{
+ const media=read('src/components/molecules/AttachmentView.tsx'),lock=read('src/components/organisms/ScrambleGesture.tsx'),reveal=read('src/components/organisms/LockedPreview.tsx');
+ assert.match(media,/audioPeaks\(item,68\)/);
+ assert.match(media,/peaks.map\(\(v,i\)/);
+ assert.match(media,/onRemove\?'trash'/);
+ assert.match(lock,/imageColors\(a\)/);
+ assert.match(lock,/fill=\{d.color\}/);
+ assert.match(reveal,/palette\[m.a.id\]/);
+ assert.match(reveal,/if\(!revealing\)return/);
+ const native=read('modules/tndev-vault-key/ios/TNDevMediaModule.swift');
+ assert.match(native,/AVAudioFile\(forReading/);
+ assert.match(native,/CGImageSourceCreateThumbnailAtIndex/);
+});
+test('Openfy fades, scroll ruler and reminder share the corrected overlay structure',()=>{
+ const editor=read('src/components/organisms/NoteEditor.tsx');
+ assert.match(editor,/floatingHeader/);
+ assert.match(editor,/onLayout=\{e=>setDockHeight/);
+ assert.ok(editor.indexOf('Recording ·')<editor.indexOf('<View style={styles.dockRow}>'));
+ assert.ok(editor.indexOf('<ReminderPicker')<editor.indexOf('<View style={styles.dockRow}>'));
+ assert.match(read('src/components/organisms/SheetFrame.tsx'),/<ScreenEdgeFade edge="top"/);
+ assert.match(read('src/components/screens/FoldersScreen.tsx'),/<ScreenEdgeFade edge="top"/);
+ const ruler=read('src/components/molecules/FontRuler.tsx');
+ assert.match(ruler,/snapToInterval=\{STEP\}/);
+ assert.match(ruler,/width:7\+i\*\.75/);
+ assert.match(read('src/components/molecules/ReminderPicker.tsx'),/display="compact"/);
 });
 test('tab presses are forwarded by fallback navigator and handled by the embedded editor',()=>{
  assert.match(read('src/app/(tabs)/_layout.tsx'),/navigation.emit\(\{type:'tabPress'/);

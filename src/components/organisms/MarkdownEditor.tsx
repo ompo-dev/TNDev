@@ -16,10 +16,11 @@ import {createEditorCore,type BlockKind,type BlockData} from '@/lib/editor/core'
 type Result={source:string;index:number;caret:number};
 type Selection={start:number;end:number};
 export type MarkdownEditorHandle={focus:()=>void;format:(mark:'bold'|'italic'|'heading'|'task')=>void;done:()=>void;convert:(kind:BlockKind)=>void;insert:(kind:BlockKind,data?:BlockData)=>void;currentIndex:()=>number;move:(direction:number)=>void;remove:()=>void};
-export function MarkdownEditor({text,onChange,fontSize=18,disabled=false,autoFocus=false,attachments=[],protectedNote=false,onDragState,onTextSelection,ref}:{text:string;onChange:(text:string)=>void;fontSize?:number;disabled?:boolean;autoFocus?:boolean;attachments?:Attachment[];protectedNote?:boolean;onDragState?:(dragging:boolean)=>void;onTextSelection?:(selected:boolean)=>void;ref?:Ref<MarkdownEditorHandle>}){
+export function MarkdownEditor({text,onChange,fontSize=18,disabled=false,autoFocus=false,attachments=[],protectedNote=false,selectionEpoch=0,onDragState,onTextSelection,ref}:{text:string;onChange:(text:string)=>void;fontSize?:number;disabled?:boolean;autoFocus?:boolean;attachments?:Attachment[];protectedNote?:boolean;selectionEpoch?:number;onDragState?:(dragging:boolean)=>void;onTextSelection?:(selected:boolean)=>void;ref?:Ref<MarkdownEditorHandle>}){
  const c=useColors(),blocks=useMemo(()=>projectBlocks(text),[text]);
  const latest=useRef(text);latest.current=text;
  const inputs=useRef(new Map<number,TextInput>()),selections=useRef(new Map<number,Selection>());
+ const [selectedAttachment,setSelectedAttachment]=useState<string|null>(null);useEffect(()=>{setSelectedAttachment(null);},[selectionEpoch]);
  const blockLayouts=useRef(new Map<number,{y:number;height:number}>());
  const last=useRef(0),[active,setActive]=useState<number|null>(null);
  const [request,setRequest]=useState<{index:number;caret:number;seq:number}|null>(null);
@@ -55,7 +56,7 @@ export function MarkdownEditor({text,onChange,fontSize=18,disabled=false,autoFoc
   const selected=()=>{last.current=index;setActive(index);};
   if(block.kind==='attachment'){
    const item=attachments.find(a=>a.id===block.attachmentId);
-   return <View key={'asset-'+index+'-'+block.attachmentId} onLayout={e=>blockLayouts.current.set(index,e.nativeEvent.layout)} testID={'attachment-block-'+index}><AttachmentGesture disabled={disabled} onDragState={onDragState} onSelect={selected} onDrop={dy=>{const origin=blockLayouts.current.get(index);if(!origin)return;const center=origin.y+origin.height/2+dy;let target=index,distance=Infinity;for(const [i,rect] of blockLayouts.current){if(i>=blocks.length)continue;const delta=Math.abs(rect.y+rect.height/2-center);if(delta<distance){distance=delta;target=i;}}if(target!==index)commit(core(index).blocks.move(target),false);}} onRemove={()=>commit(core(index).blocks.delete(),false)}>{item?<AttachmentView item={item} allowExport={!protectedNote}/>:<Text style={{color:c.textTertiary}}>Attachment unavailable</Text>}</AttachmentGesture></View>;
+   return <View key={'asset-'+index+'-'+block.attachmentId} onLayout={e=>blockLayouts.current.set(index,e.nativeEvent.layout)} testID={'attachment-block-'+index}><AttachmentGesture menu={selectedAttachment===block.attachmentId} onMenu={v=>setSelectedAttachment(v?block.attachmentId??null:null)} onTouch={()=>setSelectedAttachment(v=>v===block.attachmentId?v:null)} disabled={disabled} onDragState={onDragState} onSelect={selected} onDrop={dy=>{const origin=blockLayouts.current.get(index);if(!origin)return;const center=origin.y+origin.height/2+dy;let target=index,distance=Infinity;for(const [i,rect] of blockLayouts.current){if(i>=blocks.length)continue;const delta=Math.abs(rect.y+rect.height/2-center);if(delta<distance){distance=delta;target=i;}}if(target!==index)commit(core(index).blocks.move(target),false);}} onRemove={()=>commit(core(index).blocks.delete(),false)}>{remove=>item?<AttachmentView item={item} allowExport={!protectedNote} onRemove={remove}/>:<Text style={{color:c.textTertiary}}>Attachment unavailable</Text>}</AttachmentGesture></View>;
   }
   if(block.kind==='link')return <View key={'link-'+index} onLayout={e=>blockLayouts.current.set(index,e.nativeEvent.layout)} testID={'link-block-'+index} style={{flexDirection:'row',alignItems:'center',gap:8}}><LoggedPressable diagnosticLabel="open link" accessibilityRole="link" accessibilityLabel="Open link" disabled={disabled} style={{flex:1,gap:4}} onPress={()=>{const url=safeWebUrl(block.url??'');if(url)void Linking.openURL(url).catch(()=>Alert.alert('TNDev','Unable to open link'));}}><Text style={{color:c.accent,fontSize,textDecorationLine:'underline'}}>{block.display}</Text><Text numberOfLines={1} style={{color:c.textTertiary,fontSize:13}}>{block.url}</Text></LoggedPressable><IconAction icon="plus" label="Add paragraph after link" disabled={disabled} onPress={()=>commit(core(index).blocks.insert('text'))}/><IconAction icon="trash" label="Remove link" disabled={disabled} onPress={()=>commit(core(index).blocks.delete())}/></View>;
   const task=block.kind==='task',heading=block.kind==='heading',size=heading?fontSize+Math.max(1,5-(block.level??1))*2:fontSize;
@@ -103,18 +104,18 @@ export function MarkdownEditor({text,onChange,fontSize=18,disabled=false,autoFoc
  };
  return <View style={{gap:7,minHeight:112}}>{blocks.map(render)}</View>;
 }
-function AttachmentGesture({children,disabled,onDragState,onSelect,onDrop,onRemove}:{children:React.ReactNode;disabled:boolean;onDragState?:(v:boolean)=>void;onSelect:()=>void;onDrop:(dy:number)=>void;onRemove:()=>void}){
- const [dy,setDy]=useState(0),[dragging,setDragging]=useState(false),[menu,setMenu]=useState(false);
- const cb=useRef({onDragState,onSelect,onDrop,onRemove});cb.current={onDragState,onSelect,onDrop,onRemove};
+function AttachmentGesture({children,menu,onMenu,onTouch,disabled,onDragState,onSelect,onDrop,onRemove}:{children:(remove?:()=>void)=>React.ReactNode;menu:boolean;onMenu:(v:boolean)=>void;onTouch:()=>void;disabled:boolean;onDragState?:(v:boolean)=>void;onSelect:()=>void;onDrop:(dy:number)=>void;onRemove:()=>void}){
+ const [dy,setDy]=useState(0),[dragging,setDragging]=useState(false);
+ const cb=useRef({onDragState,onSelect,onDrop,onRemove,onMenu});cb.current={onDragState,onSelect,onDrop,onRemove,onMenu};
  const moved=useRef(false),active=useRef(false);
  const gesture=useMemo(()=>{
   const pan=Gesture.Pan().enabled(!disabled).activateAfterLongPress(320).shouldCancelWhenOutside(false).runOnJS(true)
-   .onStart(()=>{active.current=true;moved.current=false;setMenu(false);setDragging(true);cb.current.onSelect();cb.current.onDragState?.(true);void Haptics.selectionAsync().catch(()=>{});})
+   .onStart(()=>{active.current=true;moved.current=false;cb.current.onMenu(false);setDragging(true);cb.current.onSelect();cb.current.onDragState?.(true);void Haptics.selectionAsync().catch(()=>{});})
    .onUpdate(e=>{if(Math.abs(e.translationY)>8)moved.current=true;setDy(e.translationY);})
-   .onEnd(e=>{if(moved.current)cb.current.onDrop(e.translationY);else setMenu(true);})
+   .onEnd(e=>{if(moved.current)cb.current.onDrop(e.translationY);else cb.current.onMenu(true);})
    .onFinalize(()=>{active.current=false;setDy(0);setDragging(false);cb.current.onDragState?.(false);});
-  const hold=Gesture.LongPress().enabled(!disabled).minDuration(320).maxDistance(8).runOnJS(true).onEnd((_e,ok)=>{if(ok&&!moved.current){cb.current.onSelect();setMenu(true);}});
+  const hold=Gesture.LongPress().enabled(!disabled).minDuration(320).maxDistance(8).runOnJS(true).onEnd((_e,ok)=>{if(ok&&!moved.current){cb.current.onSelect();cb.current.onMenu(true);}});
   return Gesture.Simultaneous(pan,hold);
  },[disabled]);
- return <View style={{zIndex:dragging?100:0,elevation:dragging?8:0}}><GestureDetector gesture={gesture}><View collapsable={false} accessibilityActions={[{name:'delete',label:'Remove attachment'}]} onAccessibilityAction={e=>{if(e.nativeEvent.actionName==='delete'&&!disabled)setMenu(true);}} style={{transform:[{translateY:dy}],opacity:dragging?.88:1}}>{children}</View></GestureDetector>{menu&&!dragging&&<View style={{position:'absolute',right:6,top:6,zIndex:101,flexDirection:'row'}}><IconAction icon="trash" color="#ff5656" label="Remove attachment" disabled={disabled} onPress={()=>{setMenu(false);cb.current.onRemove();}}/><IconAction icon="x" label="Dismiss attachment actions" onPress={()=>setMenu(false)}/></View>}</View>;
+ return <View style={{zIndex:dragging?100:0,elevation:dragging?8:0}}><GestureDetector gesture={gesture}><View collapsable={false} onTouchStart={e=>{e.stopPropagation();onTouch();}} accessibilityActions={[{name:'delete',label:'Remove attachment'}]} onAccessibilityAction={e=>{if(e.nativeEvent.actionName==='delete'&&!disabled)cb.current.onMenu(true);}} style={{transform:[{translateY:dy}],opacity:dragging?.88:1}}>{children(menu&&!dragging?()=>{cb.current.onMenu(false);cb.current.onRemove();}:undefined)}</View></GestureDetector></View>;
 }

@@ -5,12 +5,14 @@
   ],
   "apple": {
     "modules": [
-      "TNDevVaultKeyModule"
+      "TNDevVaultKeyModule",
+      "TNDevMediaModule"
     ]
   },
   "android": {
     "modules": [
-      "expo.modules.tndevvaultkey.TNDevVaultKeyModule"
+      "expo.modules.tndevvaultkey.TNDevVaultKeyModule",
+      "expo.modules.tndevvaultkey.TNDevMediaModule"
     ]
   }
 }

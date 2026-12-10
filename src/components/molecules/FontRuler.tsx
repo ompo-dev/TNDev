@@ -1,11 +1,17 @@
-import {useRef,useMemo} from 'react';
-import {View,Text} from 'react-native';
-import {Gesture,GestureDetector} from 'react-native-gesture-handler';
+import {useRef,useEffect} from 'react';
+import {View,Text,ScrollView,Platform} from 'react-native';
 import * as Haptics from 'expo-haptics';
 import {GlassSurface} from '@/components/atoms/GlassSurface';
 import {useColors} from '@/hooks/use-colors';
+const MIN=14,MAX=40,STEP=12,HEIGHT=166,PAD=(HEIGHT-STEP)/2;
 export function FontRuler({value,onChange,onDismiss}:{value:number;onChange:(size:number)=>void;onDismiss:()=>void}){
- const c=useColors(),start=useRef(value),last=useRef(value),callbacks=useRef({value,onChange,onDismiss});callbacks.current={value,onChange,onDismiss};
- const gesture=useMemo(()=>Gesture.Pan().runOnJS(true).onStart(()=>{start.current=callbacks.current.value;last.current=start.current;}).onUpdate(e=>{const n=Math.max(14,Math.min(40,start.current-Math.round(e.translationY/11)));if(n!==last.current){last.current=n;callbacks.current.onChange(n);void Haptics.selectionAsync().catch(()=>{});}}),[]);
- return <GestureDetector gesture={gesture}><View accessible accessibilityRole="adjustable" accessibilityLabel="Font size" accessibilityValue={{min:14,max:40,now:value}} accessibilityActions={[{name:'increment'},{name:'decrement'},{name:'dismiss'}]} onAccessibilityAction={e=>{const a=e.nativeEvent.actionName;if(a==='dismiss')onDismiss();else onChange(Math.max(14,Math.min(40,value+(a==='increment'?1:-1))));}}><GlassSurface style={{width:72,height:166,borderRadius:28,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:10}}><Text style={{color:c.text,fontWeight:'600',fontSize:13}}>{value}</Text><View style={{gap:9,alignItems:'flex-end'}}>{Array.from({length:13},(_,i)=><View key={i} style={{height:i===6?2.5:1,width:i===6?20:i%2===0?17:11,backgroundColor:i===6?c.accent:c.textTertiary,opacity:i===6?1:.55}}/>)}</View></GlassSurface></View></GestureDetector>;
+ const c=useColors(),scroll=useRef<ScrollView>(null),last=useRef(value),interacting=useRef(false);
+ useEffect(()=>{if(!interacting.current)scroll.current?.scrollTo({y:(value-MIN)*STEP,animated:false});},[value]);
+ return <GlassSurface style={{width:72,height:HEIGHT,borderRadius:28,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingLeft:10,overflow:'hidden'}}>
+ <Text style={{color:c.text,fontWeight:'600',fontSize:13}}>{value}</Text>
+ <View style={{width:40,height:HEIGHT}} accessible accessibilityRole="adjustable" accessibilityLabel="Font size" accessibilityValue={{min:MIN,max:MAX,now:value}} accessibilityActions={[{name:'increment'},{name:'decrement'},{name:'dismiss'}]} onAccessibilityAction={e=>{const a=e.nativeEvent.actionName;if(a==='dismiss')onDismiss();else onChange(Math.max(MIN,Math.min(MAX,value+(a==='increment'?1:-1))));}}>
+ <ScrollView ref={scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={{paddingVertical:PAD}} snapToInterval={STEP} decelerationRate="fast" contentOffset={{x:0,y:(value-MIN)*STEP}} onScrollBeginDrag={()=>{interacting.current=true;}} onMomentumScrollBegin={()=>{interacting.current=true;}} onMomentumScrollEnd={()=>{interacting.current=false;}} onScrollEndDrag={()=>{interacting.current=false;}} scrollEventThrottle={16} onScroll={e=>{const n=Math.max(MIN,Math.min(MAX,MIN+Math.round(e.nativeEvent.contentOffset.y/STEP)));if(interacting.current&&last.current!==n){last.current=n;onChange(n);if(Platform.OS!=='web')void Haptics.selectionAsync().catch(()=>{});}}}>
+ {Array.from({length:MAX-MIN+1},(_,i)=><View key={i} style={{height:STEP,alignItems:'flex-end',justifyContent:'center',paddingRight:7}}><View style={{height:1,width:7+i*.75,backgroundColor:c.textTertiary,opacity:.65}}/></View>)}
+ </ScrollView><View pointerEvents="none" style={{position:'absolute',top:HEIGHT/2-1,right:7,width:23,height:2.5,backgroundColor:c.accent,borderRadius:2}}/>
+ </View></GlassSurface>;
 }

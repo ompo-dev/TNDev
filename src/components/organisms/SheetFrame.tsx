@@ -12,6 +12,7 @@ import { GlassSurface } from "@/components/atoms/GlassSurface";
 import { Metrics, Radii, Spacing } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
 import { t } from "@/i18n";
+import { ScreenEdgeFade, HEADER_FADE_HEIGHT } from "@/components/common/ScreenEdgeFade";
 
 interface SheetFrameProps {
   visible: boolean;
@@ -42,6 +43,7 @@ interface SheetFrameProps {
   size?: "sheet" | "full";
   /** The Settings tab uses the same full page without presenting another modal. */
   embedded?: boolean;
+  floatingHeader?: boolean;
   allowSwipeDismissal?: boolean;
 }
 
@@ -62,6 +64,7 @@ export function SheetFrame({
   contentBottomInset = 0,
   size = "sheet",
   embedded = false,
+  floatingHeader = false,
   allowSwipeDismissal = false,
 }: SheetFrameProps) {
   const colors = useColors();
@@ -167,17 +170,18 @@ export function SheetFrame({
             // Native content (a SwiftUI Form) scrolls itself and needs bounded
             // height, so fill instead of nesting it in a ScrollView. It clears
             // the floating glass header via paddingTop.
-            <View style={[styles.fill, { paddingTop: headerHeight }]}>{children}</View>
+            <View style={[styles.fill, { paddingTop: floatingHeader ? 0 : headerHeight }]}>{children}</View>
           )}
 
+          {floatingHeader && <ScreenEdgeFade edge="top" color={colors.background} height={headerHeight + HEADER_FADE_HEIGHT} />}
           <View
-            style={styles.headerBar}
+            style={[styles.headerBar, floatingHeader && {overflow:"visible",zIndex:6}]}
             onLayout={({ nativeEvent }) =>
               setHeaderHeight(nativeEvent.layout.height)
             }
           >
             {/* Glass only once content is behind it; keep the header tintless. */}
-            {scrolled ? (
+            {scrolled && !floatingHeader ? (
               <GlassSurface
                 glass="regular"
                 style={[StyleSheet.absoluteFill, styles.headerGlass]}
