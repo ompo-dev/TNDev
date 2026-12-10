@@ -12,7 +12,7 @@ export function Markdown({text,fontSize=18,onToggle,onEdit,onEditTask,onTaskEnte
   const task=line.kind==='task';
   const value=<Text style={{flexShrink:1,color:c.text,fontSize:line.kind==='heading'?fontSize+Math.max(1,5-(line.level??1))*2:fontSize,lineHeight:fontSize*1.48,fontWeight:line.kind==='heading'?'700':'400',fontFamily:line.kind==='code'?'monospace':undefined,textDecorationLine:task&&line.checked?'line-through':'none'}}>
    {line.kind==='bullet'?'• ':line.kind==='ordered'?line.marker+' ':''}
-   {line.parts.map((p,j)=><Text key={j} style={p.kind==='bold'?{fontWeight:'700'}:p.kind==='italic'?{fontStyle:'italic'}:p.kind==='code'?{fontFamily:'monospace',backgroundColor:c.backgroundElement}:p.kind==='strike'?{textDecorationLine:'line-through'}:p.kind==='link'?{color:c.accent,textDecorationLine:'underline'}:undefined}>{p.text}</Text>)}
+   {line.parts.map((p,j)=><Text key={j} style={[p.kind==='bold'?{fontWeight:'700'}:p.kind==='italic'?{fontStyle:'italic'}:p.kind==='code'?{fontFamily:'monospace',backgroundColor:c.backgroundElement}:p.kind==='strike'?{textDecorationLine:'line-through'}:p.kind==='link'?{color:c.accent,textDecorationLine:'underline'}:undefined,p.fontSize?{fontSize:p.fontSize}:undefined]}>{p.text}</Text>)}
    {task&&!line.text?<Text style={{color:c.textTertiary}}> {compact?'':'Add task'}</Text>:null}
   </Text>;
   const body=onEdit?<LoggedPressable accessibilityRole="button" accessibilityLabel={task?'Edit task':'Edit note text'} onPress={onEdit} style={{flex:1}}>{value}</LoggedPressable>:value;

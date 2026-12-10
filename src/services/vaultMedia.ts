@@ -75,14 +75,15 @@ export async function sealNoteContent(session:Session,note:Note,existing:VaultMe
   if(prior){refs.push(prior);continue;}
   refs.push(await encryptFile(session,note.id,a));sourceUris.push(a.uri);
  }
- const ciphertext=await session.encrypt(refs.length?encodeVaultContent(note.text,refs):note.text,note.id);
- if(refs.length&&!ciphertext.startsWith('v2:'))throw Error('Media requires the current device vault key');
- const sealed=refs.length?'v3:'+ciphertext.slice(3):ciphertext;
+ const wrapped=refs.length>0||!!note.title;
+ const ciphertext=await session.encrypt(wrapped?encodeVaultContent(note.text,refs,note.title):note.text,note.id);
+ if(wrapped&&!ciphertext.startsWith('v2:'))throw Error('Media requires the current device vault key');
+ const sealed=wrapped?'v3:'+ciphertext.slice(3):ciphertext;
  return {sealed,sourceUris,refs};
 }
 export async function openNoteContent(session:Session,sealed:string,noteId:string,isCurrent:()=>boolean){
  const text=await session.decrypt(unwrapMediaSealed(sealed),noteId);
- if(!isMediaSealed(sealed))return {text,media:{attachments:[],refs:[],dispose:()=>{}} as RevealedMedia};
+ if(!isMediaSealed(sealed))return {text,title:undefined,media:{attachments:[],refs:[],dispose:()=>{}} as RevealedMedia};
  const content=decodeVaultContent(text);
  const dir=new Directory(revealed,randomUUID());
  dir.create({idempotent:true,intermediates:true});
@@ -90,7 +91,7 @@ export async function openNoteContent(session:Session,sealed:string,noteId:strin
   const attachments:Attachment[]=[];
   for(const ref of content.media){if(!isCurrent())throw Error('Protected media reveal cancelled');attachments.push(await decryptFile(session,noteId,ref,dir,isCurrent));}
   if(!isCurrent())throw Error('Protected media reveal cancelled');
-  return {text:content.text,media:{attachments,refs:content.media,dispose:()=>safeDelete(dir)}};
+  return {text:content.text,title:content.title,media:{attachments,refs:content.media,dispose:()=>safeDelete(dir)}};
  }catch(e){safeDelete(dir);throw e;}
 }
 // Write intent BEFORE committing the protected note. Originals remain until the

@@ -4,7 +4,7 @@ import {useColors} from '@/hooks/use-colors';
 import {LoggedPressable} from '@/components/atoms/Logged';
 import {AppIcon} from '@/components/atoms/AppIcon';
 import {type InlinePart} from '@/domains/markdown';
-import {projectBlocks,type EditorBlock} from '@/domains/editorBlocks';
+import {projectBlocks,setSelectionFontSize,type EditorBlock} from '@/domains/editorBlocks';
 import {AttachmentView} from '@/components/molecules/AttachmentView';
 import {Gesture,GestureDetector} from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
@@ -15,8 +15,8 @@ import {createEditorCore,type BlockKind,type BlockData} from '@/lib/editor/core'
 
 type Result={source:string;index:number;caret:number};
 type Selection={start:number;end:number};
-export type MarkdownEditorHandle={focus:()=>void;format:(mark:'bold'|'italic'|'heading'|'task')=>void;done:()=>void;convert:(kind:BlockKind)=>void;insert:(kind:BlockKind,data?:BlockData)=>void;currentIndex:()=>number;move:(direction:number)=>void;remove:()=>void};
-export function MarkdownEditor({text,onChange,fontSize=18,disabled=false,autoFocus=false,attachments=[],protectedNote=false,selectionEpoch=0,onDragState,onTextSelection,ref}:{text:string;onChange:(text:string)=>void;fontSize?:number;disabled?:boolean;autoFocus?:boolean;attachments?:Attachment[];protectedNote?:boolean;selectionEpoch?:number;onDragState?:(dragging:boolean)=>void;onTextSelection?:(selected:boolean)=>void;ref?:Ref<MarkdownEditorHandle>}){
+export type MarkdownEditorHandle={focus:()=>void;format:(mark:'bold'|'italic'|'heading'|'task')=>void;done:()=>void;convert:(kind:BlockKind)=>void;insert:(kind:BlockKind,data?:BlockData)=>void;currentIndex:()=>number;selectedRange:()=>{index:number;start:number;end:number}|null;resizeSelection:(range:{index:number;start:number;end:number},size:number)=>void;move:(direction:number)=>void;remove:()=>void};
+export function MarkdownEditor({text,onChange,fontSize=18,disabled=false,autoFocus=false,attachments=[],protectedNote=false,selectionEpoch=0,onDragState,onTextSelection,ref}:{text:string;onChange:(text:string)=>void;fontSize?:number;disabled?:boolean;autoFocus?:boolean;attachments?:Attachment[];protectedNote?:boolean;selectionEpoch?:number;onDragState?:(dragging:boolean)=>void;onTextSelection?:(range:{index:number;start:number;end:number}|null)=>void;ref?:Ref<MarkdownEditorHandle>}){
  const c=useColors(),blocks=useMemo(()=>projectBlocks(text),[text]);
  const latest=useRef(text);latest.current=text;
  const inputs=useRef(new Map<number,TextInput>()),selections=useRef(new Map<number,Selection>());
@@ -41,6 +41,8 @@ export function MarkdownEditor({text,onChange,fontSize=18,disabled=false,autoFoc
   convert:kind=>commit(core().blocks.convert(kind)),
   insert:(kind,data)=>commit(core().blocks.insert(kind,data)),
   currentIndex:()=>Math.min(last.current,projectBlocks(latest.current).length-1),
+  selectedRange:()=>{const index=last.current,s=selections.current.get(index);return active===index&&s&&s.end>s.start?{index,...s}:null;},
+  resizeSelection:(r,size)=>{const source=setSelectionFontSize(latest.current,r.index,r.start,r.end,size);if(source!==latest.current){commit({source,index:r.index,caret:r.end},false);}},
   move:direction=>{const api=core(),i=api.blocks.getCurrentBlockIndex(),to=i+direction;if(to>=0&&to<api.blocks.getBlocksCount())commit(api.blocks.move(to));},
   remove:()=>commit(core().blocks.delete()),
   format:mark=>{
@@ -61,7 +63,7 @@ export function MarkdownEditor({text,onChange,fontSize=18,disabled=false,autoFoc
   if(block.kind==='link')return <View key={'link-'+index} onLayout={e=>blockLayouts.current.set(index,e.nativeEvent.layout)} testID={'link-block-'+index} style={{flexDirection:'row',alignItems:'center',gap:8}}><LoggedPressable diagnosticLabel="open link" accessibilityRole="link" accessibilityLabel="Open link" disabled={disabled} style={{flex:1,gap:4}} onPress={()=>{const url=safeWebUrl(block.url??'');if(url)void Linking.openURL(url).catch(()=>Alert.alert('TNDev','Unable to open link'));}}><Text style={{color:c.accent,fontSize,textDecorationLine:'underline'}}>{block.display}</Text><Text numberOfLines={1} style={{color:c.textTertiary,fontSize:13}}>{block.url}</Text></LoggedPressable><IconAction icon="plus" label="Add paragraph after link" disabled={disabled} onPress={()=>commit(core(index).blocks.insert('text'))}/><IconAction icon="trash" label="Remove link" disabled={disabled} onPress={()=>commit(core(index).blocks.delete())}/></View>;
   const task=block.kind==='task',heading=block.kind==='heading',size=heading?fontSize+Math.max(1,5-(block.level??1))*2:fontSize;
   const style:TextStyle={color:c.text,fontSize:size,lineHeight:size*1.48,fontWeight:heading?'700':'400',fontFamily:block.kind==='code'?'monospace':undefined,textDecorationLine:task&&block.checked?'line-through':'none'};
-  const inline=block.runs.map((r,i)=><Text key={i} style={runStyle(r.kind)}>{r.text}</Text>);
+  const inline=block.runs.map((r,i)=><Text key={i} style={[runStyle(r.kind),r.fontSize?{fontSize:r.fontSize}:undefined]}>{r.text}</Text>);
   const preview=block.kind==='rule'?<View style={{height:1,backgroundColor:c.border,marginVertical:12}}/>:<Text style={style}>{inline.length?inline:<Text style={{color:c.textTertiary}}>{task?'Add task':blocks.length===1?'Something to come back to...':' '}</Text>}</Text>;
   // Keep one actual native input per block; on native, RN Fabric builds an
   // attributed string from the Text children. Never combine value and children.
@@ -73,9 +75,9 @@ export function MarkdownEditor({text,onChange,fontSize=18,disabled=false,autoFoc
    placeholder:task?'Add task':blocks.length===1?'Something to come back to...':undefined,placeholderTextColor:c.textTertiary,
    style:[style,{flex:1,padding:0,margin:0,minHeight:size*1.48,textAlignVertical:'top' as const,includeFontPadding:false}],
    selection,
-   onFocus:()=>{last.current=index;setActive(index);},
+   onFocus:()=>{last.current=index;setActive(index);onTextSelection?.(null);},
    onBlur:()=>{setActive(v=>v===index?null:v);setForced(v=>v?.index===index?null:v);},
-   onSelectionChange:(e:any)=>{const s=e.nativeEvent.selection;selections.current.set(index,s);onTextSelection?.(s.end>s.start);setForced(v=>v?.index===index?null:v);},
+   onSelectionChange:(e:any)=>{const s=e.nativeEvent.selection;selections.current.set(index,s);onTextSelection?.(s.end>s.start?{index,...s}:null);setForced(v=>v?.index===index?null:v);},
    onChangeText:(value:string)=>{
     if(disabled)return;
     const old=projectBlocks(latest.current)[index];if(!old||value===old.display)return;

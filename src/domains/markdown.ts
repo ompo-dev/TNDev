@@ -1,8 +1,8 @@
-export type InlinePart={kind:'plain'|'bold'|'italic'|'code'|'strike'|'link';text:string};
+export type InlinePart={kind:'plain'|'bold'|'italic'|'code'|'strike'|'link';text:string;fontSize?:number};
 export type MarkdownLine={index:number;kind:'text'|'heading'|'bullet'|'ordered'|'task'|'quote'|'code'|'rule';text:string;parts:InlinePart[];checked?:boolean;level?:number;marker?:string};
 export function inlineMarkdown(text:string):InlinePart[]{
- const pattern=/(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|\x60[^\x60]+\x60|~~[^~]+~~|\[[^\]]+\]\([^)]+\))/g;
- return text.split(pattern).filter(Boolean).map(t=>t.startsWith('**')&&t.endsWith('**')||t.startsWith('__')&&t.endsWith('__')?{kind:'bold',text:t.slice(2,-2)}:t.startsWith('~~')&&t.endsWith('~~')?{kind:'strike',text:t.slice(2,-2)}:t.startsWith('\x60')&&t.endsWith('\x60')?{kind:'code',text:t.slice(1,-1)}:(t.startsWith('*')&&t.endsWith('*')||t.startsWith('_')&&t.endsWith('_'))?{kind:'italic',text:t.slice(1,-1)}:/^\[[^\]]+\]\([^)]+\)$/.test(t)?{kind:'link',text:t.slice(1,t.indexOf(']'))}:{kind:'plain',text:t});
+ const pattern=/(<tn-size n="(?:1[4-9]|[23][0-9]|40)">[^\n]*?<\/tn-size>|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|\x60[^\x60]+\x60|~~[^~]+~~|\[[^\]]+\]\([^)]+\))/g;
+ return text.split(pattern).filter(Boolean).flatMap((t):InlinePart[]=>{if(t.startsWith('<tn-size ')){const n=Number(/n="(\d+)"/.exec(t)?.[1]);return inlineMarkdown(t.slice(t.indexOf('>')+1,-10)).map(p=>({...p,fontSize:n}));}return [t.startsWith('**')&&t.endsWith('**')||t.startsWith('__')&&t.endsWith('__')?{kind:'bold',text:t.slice(2,-2)}:t.startsWith('~~')&&t.endsWith('~~')?{kind:'strike',text:t.slice(2,-2)}:t.startsWith('\x60')&&t.endsWith('\x60')?{kind:'code',text:t.slice(1,-1)}:(t.startsWith('*')&&t.endsWith('*')||t.startsWith('_')&&t.endsWith('_'))?{kind:'italic',text:t.slice(1,-1)}:/^\[[^\]]+\]\([^)]+\)$/.test(t)?{kind:'link',text:t.slice(1,t.indexOf(']'))}:{kind:'plain',text:t}];});
 }
 export function parseMarkdownLines(source:string):MarkdownLine[]{
  let fence=false;

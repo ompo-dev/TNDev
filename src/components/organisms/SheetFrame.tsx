@@ -17,6 +17,7 @@ import { ScreenEdgeFade, HEADER_FADE_HEIGHT } from "@/components/common/ScreenEd
 interface SheetFrameProps {
   visible: boolean;
   title: string;
+  titleContent?: ReactNode;
   onClose: () => void;
   onDismiss?: () => void;
   children: ReactNode;
@@ -50,6 +51,7 @@ interface SheetFrameProps {
 export function SheetFrame({
   visible,
   title,
+  titleContent,
   onClose,
   onDismiss,
   children,
@@ -118,9 +120,7 @@ export function SheetFrame({
   const header = centerTitle ? (
     <View style={styles.centerHeader}>
       <View style={styles.headerSide}>{headerLeading}</View>
-      <AppText variant="heading" numberOfLines={1} style={styles.centerTitle}>
-        {title}
-      </AppText>
+      {titleContent?<View style={styles.centerTitle}>{titleContent}</View>:<AppText variant="heading" numberOfLines={1} style={styles.centerTitle}>{title}</AppText>}
       <View style={[styles.headerSide, styles.headerSideEnd]}>
         {headerTrailing}
         {hideDefaultClose ? null : closeButton}

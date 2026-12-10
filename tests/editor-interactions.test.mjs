@@ -17,7 +17,7 @@ test('dock and OK share a centered row; attachment actions are gesture-gated',()
  const editor=read('src/components/organisms/NoteEditor.tsx');
  assert.match(editor,/dockRow:\{height:Metrics.dock,flexDirection:'row',alignItems:'center'/);
  assert.match(editor,/done:\{height:46,alignItems:'center',justifyContent:'center'/);
- assert.match(editor,/<GlassGroup style=\{\{width:46,height:46\}\}><IconAction icon="check"/);
+ assert.match(editor,/<DockActionButton systemImage="checkmark"/);
  assert.match(editor,/measure\(bodyRef\)/);
  assert.doesNotMatch(editor,/disabled=\{busy\|\|Boolean\(base.sealed\)/);
  const blocks=read('src/components/organisms/MarkdownEditor.tsx');
@@ -25,8 +25,8 @@ test('dock and OK share a centered row; attachment actions are gesture-gated',()
  assert.match(blocks,/menu&&!dragging/);
  assert.doesNotMatch(blocks,/label="Move attachment up"/);
  const lock=read('src/components/organisms/ScrambleGesture.tsx');
- assert.match(lock,/scrambleGlyphs\(text,fontSize\)/);
- assert.match(lock,/<SvgImage/);
+ assert.match(lock,/scrambleGlyphs\(block.raw,fontSize\)/);
+ assert.match(lock,/<ShuffledPhoto/);
  assert.doesNotMatch(lock,/<MediaDust/);
 });
 test('media uses decoded samples and colors rather than fabricated bars or gray dust during authenticated animation',()=>{
@@ -34,8 +34,8 @@ test('media uses decoded samples and colors rather than fabricated bars or gray 
  assert.match(media,/audioPeaks\(item,68\)/);
  assert.match(media,/peaks.map\(\(v,i\)/);
  assert.match(media,/onRemove\?'trash'/);
- assert.match(lock,/imageColors\(a\)/);
- assert.match(lock,/fill=\{d.color\}/);
+ assert.match(lock,/<ShuffledPhoto/);
+ assert.match(lock,/<NoiseAudio/);
  assert.match(reveal,/palette\[m.a.id\]/);
  assert.match(reveal,/if\(!revealing\)return/);
  const native=read('modules/tndev-vault-key/ios/TNDevMediaModule.swift');
